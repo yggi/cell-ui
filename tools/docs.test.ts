@@ -41,6 +41,12 @@ describe('the docs', () => {
     expect(missing).toEqual([]);
   });
 
+  it('hold no conflict markers, even as Prettier reshapes them', () => {
+    // Prettier turns a merge's markers into an indented "<<<<<<<", an escaped "\\=======" and a quote of "> > >".
+    const marker = /^\s*(<{7}|\\?={7}\s*$|>{7}|(> ){6}>)/m;
+    expect(pages.filter((p) => marker.test(read(p)))).toEqual([]);
+  });
+
   it('list every decision in docs/MEMORY.md, by its file', () => {
     const memory = read('docs/MEMORY.md');
     const missing = readdirSync(join(ROOT, 'docs/decisions'))
