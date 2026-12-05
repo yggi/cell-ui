@@ -7,6 +7,7 @@
   import { waveformSpec } from '../dsp/plot';
   import type { Geometry, Take } from '../web/render';
   import Plot from './Plot.svelte';
+  import { zoomPan } from './zoom';
 
   interface Props {
     take: Take;
@@ -32,60 +33,17 @@
   const at = $derived(playhead === undefined || playhead < shown[0] || playhead > shown[1] ? undefined : (playhead - shown[0]) / (shown[1] - shown[0]));
 
   let el: HTMLDivElement;
-  let drag: { x: number; view: [number, number] } | undefined;
-
-  /** The view clamped to the take, at least 64 samples wide. */
-  function clamp([a, b]: [number, number]): [number, number] {
-    const min = 64 / take.sampleRate;
-    const span = Math.min(duration, Math.max(min, b - a));
-    const from = Math.min(Math.max(0, a), duration - span);
-    return [from, from + span];
-  }
-
-  function wheel(e: WheelEvent) {
-    e.preventDefault();
-    const r = el.getBoundingClientRect();
-    const [a, b] = shown;
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      view = clamp([a + ((b - a) * e.deltaX) / r.width, b + ((b - a) * e.deltaX) / r.width]);
-      return;
-    }
-    const at = a + ((e.clientX - r.left) / r.width) * (b - a);
-    const k = Math.exp(e.deltaY * 0.002);
-    view = clamp([at - (at - a) * k, at + (b - at) * k]);
-  }
-
-  function down(e: PointerEvent) {
-    if (e.button !== 0 || (e.target as Element).closest('[data-handle]')) return;
-    drag = { x: e.clientX, view: shown };
-    el.setPointerCapture(e.pointerId);
-  }
-
-  function move(e: PointerEvent) {
-    if (!drag) return;
-    const [a, b] = drag.view;
-    const ds = ((drag.x - e.clientX) / el.clientWidth) * (b - a);
-    view = clamp([a + ds, b + ds]);
-  }
-
-  function keys(e: KeyboardEvent) {
-    const [a, b] = shown;
-    const step = (b - a) / 10;
-    const k = { ArrowLeft: [-step, -step], ArrowRight: [step, step], '+': [step * 2, -step * 2], '-': [-step * 2, step * 2], Home: [-a, -b + (b - a)] }[e.key];
-    if (!k) return;
-    e.preventDefault();
-    view = clamp([a + k[0]!, b + k[1]!]);
-  }
+  const zoom = zoomPan({ el: () => el, shown: () => shown, set: (v) => (view = v), duration: () => duration, narrowest: () => 64 / take.sampleRate });
 </script>
 
 <div
   class="waveform"
   bind:this={el}
-  onwheel={wheel}
-  onpointerdown={down}
-  onpointermove={move}
-  onpointerup={() => (drag = undefined)}
-  onkeydown={keys}
+  onwheel={zoom.wheel}
+  onpointerdown={zoom.down}
+  onpointermove={zoom.move}
+  onpointerup={zoom.up}
+  onkeydown={zoom.keys}
   role="slider"
   tabindex="0"
   aria-label="{label}: the view"

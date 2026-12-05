@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
-  import { ticksOf } from '../dsp/axis';
+  import { INNER, project, ticksOf } from '../dsp/axis';
   import type { PlotSpec } from '../dsp/plot';
   import { fitCanvas, onThemeChange, resolveTokens } from '../web/canvas';
   import { onFrames, onScreen } from '../web/frames';
@@ -36,8 +36,11 @@
   const look = $derived(lookOf(spec.look));
   const geometry = $derived(renderer.geometry(box.width, box.height, 1));
   const cartesian = $derived(spec.frame.projection === 'cartesian');
-  const xTicks = $derived(cartesian && box.width ? ticksOf(geometry.x) : []);
-  const yTicks = $derived(cartesian && box.height ? ticksOf(geometry.y) : []);
+  const xTicks = $derived(box.width ? ticksOf(geometry.x) : []);
+  const yTicks = $derived(box.height ? ticksOf(geometry.y) : []);
+  // A polar frame's graticule: a ring at each of y's ticks, a spoke at each of x's, in CSS pixels.
+  const polar = $derived(spec.frame.projection === 'polar' && box.width ? { cx: box.width / 2, cy: box.height / 2, R: Math.min(box.width, box.height) / 2 } : undefined);
+  const at = (fx: number, fy: number) => project('polar', { x: 0, y: 0, w: box.width, h: box.height }, fx, fy);
 
   // What the frame callback reads: plain variables, written by effects, never a $derived read inside a frame (decision 004).
   let current: Renderer;
@@ -92,13 +95,28 @@
 <div class="cell-ui-plot" class:glass={look.glass} data-look={spec.look} bind:this={root} role="img" aria-label={label}>
   {#if cartesian}
     <svg class="graticule" aria-hidden="true">
-      {#each xTicks as tick (tick.label)}
+      {#each xTicks as tick (tick.at)}
         <line x1="{tick.at * 100}%" x2="{tick.at * 100}%" y1="0" y2="100%" class:major={tick.major} />
         {#if tick.at > 0.04 && tick.at < 0.97}<text x="{tick.at * 100}%" y="100%" dx="3" dy="-4">{tick.label}</text>{/if}
       {/each}
-      {#each yTicks as tick (tick.label)}
+      {#each yTicks as tick (tick.at)}
         <line y1="{(1 - tick.at) * 100}%" y2="{(1 - tick.at) * 100}%" x1="0" x2="100%" class:major={tick.major} />
         {#if tick.at > 0.08 && tick.at < 0.97}<text y="{(1 - tick.at) * 100}%" x="3" dy="-3">{tick.label}</text>{/if}
+      {/each}
+    </svg>
+  {/if}
+  {#if polar}
+    <svg class="graticule" aria-hidden="true">
+      {#each yTicks as tick (tick.at)}
+        <circle cx={polar.cx} cy={polar.cy} r={polar.R * (INNER + (1 - INNER) * tick.at)} class:major={tick.major} />
+        {#if tick.at > 0.08}<text x={polar.cx + 3} y={polar.cy - polar.R * (INNER + (1 - INNER) * tick.at) - 3}>{tick.label}</text>{/if}
+      {/each}
+      {#each xTicks as tick (tick.at)}
+        {@const [x0, y0] = at(tick.at, 0)}
+        {@const [x1, y1] = at(tick.at, 1)}
+        <line {x1} {y1} x2={x0} y2={y0} class:major={tick.major} />
+        {@const [lx, ly] = at(tick.at, 0.94)}
+        <text x={lx} y={ly} text-anchor="middle" dy="4">{tick.label}</text>
       {/each}
     </svg>
   {/if}
@@ -141,10 +159,16 @@
       10px/1 system-ui,
       sans-serif;
   }
+  .graticule circle {
+    fill: none;
+    stroke: var(--cell-ui-grid, rgba(230, 226, 214, 0.08));
+    stroke-width: 1;
+  }
   .graticule line {
     stroke: var(--cell-ui-grid, rgba(230, 226, 214, 0.08));
     stroke-width: 1;
   }
+  .graticule circle.major,
   .graticule line.major {
     stroke-width: 1.5;
   }

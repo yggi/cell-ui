@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS, levelMeterSpec, scopeSpec, waveformSpec } from '../dsp/plot';
+import { fraction } from '../dsp/axis';
+import { PRESETS, levelMeterSpec, scopeSpec, spectrographSpec, spectrumSpec, waterfallSpec, waveformSpec } from '../dsp/plot';
+import { spectrogramOf } from '../dsp/spectrogram';
 import { noise } from '../dsp/signals';
-import { Renderer, type Ctx, type DrawArgs } from './render';
+import { Renderer, rgbOfCss, toneTable, type Ctx, type DrawArgs } from './render';
 import { functionTap } from './tap';
 import { LOOKS } from './tokens';
 
@@ -98,8 +100,9 @@ describe('the renderer', () => {
   });
 
   it('refuses what it does not draw yet, with a message, and draws the rest', () => {
-    const r = new Renderer(PRESETS.Spectrum!);
-    expect(r.refusals.map((x) => x.why)).toEqual(['spectrum is not drawn yet', 'pitch is not drawn yet']);
+    expect(new Renderer(PRESETS.Scalogram!).refusals.map((x) => x.why)).toEqual(['cwt is not drawn yet']);
+    expect(new Renderer(PRESETS.Wheel!).refusals.map((x) => x.why)).toEqual(['an image is drawn on a cartesian frame only, for now (#8)']);
+    for (const name of ['Spectrum', 'Spectrum wheel', 'Tonal spectrum', 'Waterfall', 'Spectrograph']) expect([name, new Renderer(PRESETS[name]!).refusals]).toEqual([name, []]);
     expect(new Renderer(PRESETS.Scope!).refusals).toEqual([]);
     expect(new Renderer(PRESETS.LevelMeter!).refusals).toEqual([]);
     expect(new Renderer(PRESETS.Waveform!).refusals).toEqual([]);
@@ -137,5 +140,131 @@ describe('the renderer', () => {
     const { ctx, calls } = recorder();
     new Renderer(scopeSpec()).draw(ctx, args({ rung: 4 }));
     expect(calls.find((c) => c.op === 'fillText')?.args[0]).toBe('held');
+  });
+});
+
+describe('the frequency views', () => {
+  const RATE = 48000;
+  const sineTap = (hz: number, amplitude = 0.5) => functionTap(RATE, 1, (t) => amplitude * Math.sin(2 * Math.PI * hz * t));
+  /** The polyline the beam drew last, as [x, y] pairs: the core pass of the curve. */
+  const lastCurve = (calls: ReturnType<typeof recorder>['calls']) => {
+    const starts = calls.flatMap((c, i) => (c.op === 'moveTo' ? [i] : []));
+    const from = starts[starts.length - 2]!; // the last is the hold's
+    const out: number[][] = [];
+    for (let i = from; i < calls.length && (i === from || calls[i]!.op === 'lineTo'); i++) out.push(calls[i]!.args);
+    return out;
+  };
+
+  it('draws a sine’s spectrum peaking at its frequency, at its level', () => {
+    const r = new Renderer(spectrumSpec());
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ sources: { tap: sineTap(1000) } }));
+    const curve = lastCurve(calls);
+    const top = curve.reduce((best, p) => (p[1]! < best[1]! ? p : best));
+    const g = r.geometry(400, 200, 1);
+    expect(top[0]! / 400).toBeCloseTo(fraction(g.x, 1000), 2);
+    expect(1 - top[1]! / 200).toBeCloseTo(fraction(g.y, -6.02), 2); // 0.5 is −6 dBFS
+  });
+
+  it('holds a peak 500 ms, then lets it fall at 1.1 of the range a second', () => {
+    const r = new Renderer(spectrumSpec({ floor: -90 }));
+    const { ctx } = recorder();
+    let amplitude = 0.5;
+    const tap = functionTap(RATE, 1, (t) => amplitude * Math.sin(2 * Math.PI * 1000 * t));
+    r.draw(ctx, args({ sources: { tap } }));
+    const state = (r as unknown as { states: { hold: Float64Array }[] }).states[0]!;
+    const peak = Math.max(...state.hold);
+    amplitude = 0;
+    for (let k = 0; k < 5; k++) r.draw(ctx, args({ dt: 100, sources: { tap } }));
+    expect(Math.max(...state.hold)).toBeCloseTo(peak, 6);
+    r.draw(ctx, args({ dt: 100, sources: { tap } }));
+    expect(Math.max(...state.hold)).toBeCloseTo(peak - 99 * 0.1, 6);
+  });
+
+  it('folds an A in any octave onto the A of one octave', () => {
+    for (const hz of [110, 440, 1760]) {
+      const r = new Renderer(spectrumSpec({ fold12: true, hold: false }));
+      const { ctx, calls } = recorder();
+      r.draw(ctx, args({ sources: { tap: sineTap(hz) } }));
+      const curve = calls.filter((c) => c.op === 'moveTo' || c.op === 'lineTo').slice(-25);
+      const top = curve.reduce((best, p) => (p.args[1]! < best.args[1]! ? p : best));
+      expect([hz, Math.round((top.args[0]! / 400) * 12)]).toEqual([hz, 9]);
+    }
+  });
+
+  it('draws a spectrum wheel round a circle, the floor its inner ring', () => {
+    const r = new Renderer(spectrumSpec({ coords: 'polar', mark: 'line', hold: false }));
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ width: 300, height: 300, sources: { tap: sineTap(1000, 0) } }));
+    // Silence: every point on the floor, at the inner ring's radius.
+    const pts = calls.filter((c) => c.op === 'lineTo').map((c) => Math.hypot(c.args[0]! - 150, c.args[1]! - 150));
+    for (const radius of pts) expect(radius).toBeCloseTo(150 * 0.12, 3);
+  });
+
+  it('estimates the pitch at most every 100 ms, holding the needle between', () => {
+    const r = new Renderer(spectrumSpec({ pitch: true, hold: false }));
+    let hz = 440;
+    const tap = functionTap(RATE, 1, (t) => 0.5 * Math.sin(2 * Math.PI * hz * t));
+    const needleX = () => {
+      const { ctx, calls } = recorder();
+      r.draw(ctx, args({ dt: 50, sources: { tap } }));
+      const moves = calls.filter((c) => c.op === 'moveTo');
+      return moves[moves.length - 1]!.args[0]!;
+    };
+    const g = r.geometry(400, 200, 1);
+    expect(needleX() / 400).toBeCloseTo(fraction(g.x, 440), 2);
+    hz = 880;
+    expect(needleX() / 400).toBeCloseTo(fraction(g.x, 440), 2); // 50 ms on: still the last estimate
+    expect(needleX() / 400).toBeCloseTo(fraction(g.x, 880), 2); // 100 ms on: estimated again
+  });
+
+  it('scrolls a waterfall a row each 40 ms, newest on top, and marks a gap it cannot catch up on', () => {
+    const r = new Renderer(waterfallSpec({ seconds: 1 }));
+    const { ctx } = recorder();
+    const tap = sineTap(1000);
+    r.draw(ctx, args({ dt: 40, sources: { tap } }));
+    const img = r.imageOf(0)!;
+    expect([img.w, img.h]).toEqual([Math.floor(24 * Math.log2(16000 / 27.5) + 1e-9) + 1, 25]);
+    const row = (k: number) => img.data.subarray(k * img.w * 4, (k + 1) * img.w * 4);
+    const brightest = (k: number) => {
+      const px = row(k);
+      let best = 0;
+      for (let b = 0; b < img.w; b++) if (px[b * 4]! + px[b * 4 + 1]! + px[b * 4 + 2]! > px[best * 4]! + px[best * 4 + 1]! + px[best * 4 + 2]!) best = b;
+      return best;
+    };
+    const band = Math.round(24 * Math.log2(1000 / 27.5));
+    expect(brightest(0)).toBe(band);
+    expect(brightest(1)).not.toBe(band); // not yet written
+    r.draw(ctx, args({ dt: 80, sources: { tap } }));
+    expect([brightest(0), brightest(1), brightest(2)]).toEqual([band, band, band]);
+    r.draw(ctx, args({ dt: 2000, sources: { tap } }));
+    const ink = rgbOfCss(LOOKS.amber!.tokens['--cell-ui-ink']);
+    expect([...row(1).subarray(0, 3)]).toEqual(ink);
+    expect(brightest(0)).toBe(band);
+    expect(brightest(4)).toBe(band); // the rows before the gap, scrolled by two
+  });
+
+  it('draws a spectrogram’s ready columns only, the highest band on the top row, in the tone table’s colours', () => {
+    const x = Float32Array.from({ length: RATE }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * i) / RATE));
+    const whole = spectrogramOf(x, RATE);
+    const grid = { ...whole, ready: 10 };
+    const r = new Renderer(spectrographSpec({ view: [0, 1] }));
+    const { ctx } = recorder();
+    r.draw(ctx, args({ sources: { grid } }));
+    const img = r.imageOf(0)!;
+    expect([img.w, img.h]).toEqual([whole.columns, whole.bands]);
+    const tones = toneTable(whole.bands, whole.lowHz, whole.perOctave, 'pitch', LOOKS.amber!.tokens);
+    const at = (c: number, b: number) => [...img.data.subarray(((whole.bands - 1 - b) * img.w + c) * 4, ((whole.bands - 1 - b) * img.w + c) * 4 + 4)];
+    const v = whole.levels[5 * whole.bands + 40]!;
+    expect(at(5, 40)).toEqual([...tones.subarray(40 * 768 + v * 3, 40 * 768 + v * 3 + 3), 255]);
+    expect(at(10, 40)).toEqual([0, 0, 0, 0]); // not ready: not coloured
+  });
+
+  it('colours a band from the face at silence to its pitch, and toward white at full scale', () => {
+    const tones = toneTable(12, 261.6255653005986, 12, 'pitch', LOOKS.flat!.tokens);
+    expect([...tones.subarray(0, 3)]).toEqual(rgbOfCss(LOOKS.flat!.tokens['--cell-ui-face']));
+    const full = [...tones.subarray(255 * 3, 256 * 3)];
+    expect(full[0]).toBeGreaterThan(full[1]!); // C is red
+    expect(Math.min(...full)).toBeGreaterThan(150); // and pale at full scale
   });
 });
