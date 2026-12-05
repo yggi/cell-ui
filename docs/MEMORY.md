@@ -21,3 +21,4 @@ One line each; the record has the rationale. → [decisions/](decisions/README.m
 
 - 001 · What cell-ui is: the family's shared views and components beside webmidi, audio first; source by tag, no runtime dependencies, three layers with a pure one; views take taps and plain props, never an app · → decisions/001-what-cell-ui-is.md
 - 002 · The Plot (proposed): a view is six choices (source, reading, frame, mark, memory, look), drawn by one `<Plot>`; a reading is pure and yields a curve, a figure, a column or a grid; the named widgets are presets of it, a continuum between them · → decisions/002-the-plot.md
+- 003 · Looks (proposed): a look is `--ui-*` tokens and a beam model (brightness by dwell, a hot core, afterglow by a time constant, two-component phosphor, no residue); bloom and glass as CSS layers; `flat`, `amber`, `phosphor`, `p7`, `ink` · → decisions/003-looks.md
