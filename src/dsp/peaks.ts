@@ -36,7 +36,7 @@ export function peakPyramid(samples: Float32Array, block = 256): PeakPyramid {
  * The min and max of `columns` columns spanning samples `from` to `to` (fractional, either may lie outside the
  * take, where a column is 0), into `out` (min then max, two a column). A column wider than a block reads blocks.
  */
-export function peakColumns(p: PeakPyramid, from: number, to: number, columns: number, out = new Float32Array(columns * 2)): Float32Array {
+export function peakColumns(p: PeakPyramid, from: number, to: number, columns: number, out: Float32Array = new Float32Array(columns * 2)): Float32Array {
   const per = (to - from) / columns;
   const n = p.samples.length;
   for (let c = 0; c < columns; c++) {

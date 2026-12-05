@@ -1,0 +1,79 @@
+// Decision 003's tokens, named once: the canvas bridge, the docs' table and the demo read this list. A look is a
+// set of default values for them; an app overrides any by CSS, like any custom property.
+
+export const TOKENS = [
+  '--cell-ui-face',
+  '--cell-ui-grid',
+  '--cell-ui-ink',
+  '--cell-ui-beam',
+  '--cell-ui-beam-core',
+  '--cell-ui-afterglow',
+  '--cell-ui-decay',
+  '--cell-ui-bloom',
+  '--cell-ui-glass',
+  '--cell-ui-lamp',
+  '--cell-ui-hot',
+  '--cell-ui-warn',
+  '--cell-ui-ramp-0',
+  '--cell-ui-ramp-1',
+  '--cell-ui-ramp-2',
+  '--cell-ui-ramp-3',
+  '--cell-ui-ramp-4',
+] as const;
+
+export type Token = (typeof TOKENS)[number];
+
+export interface Look {
+  /** Light trace on dark (`screen`) or dark on paper (`multiply`). */
+  blend: 'screen' | 'multiply';
+  /** The beam's hot core and halo: three passes (decision 003), or one plain stroke. */
+  glow: boolean;
+  /** The glass and its lamp over the screen. */
+  glass: boolean;
+  tokens: Record<Token, string>;
+}
+
+const MAGMA = { '--cell-ui-ramp-0': '#000004', '--cell-ui-ramp-1': '#3b0f70', '--cell-ui-ramp-2': '#8c2981', '--cell-ui-ramp-3': '#de4968', '--cell-ui-ramp-4': '#fcfdbf' };
+
+const dark = (beam: string, core: string, afterglow: string, decay: string) => ({
+  '--cell-ui-face': '#0a0b0d',
+  '--cell-ui-grid': 'rgba(230, 226, 214, 0.08)',
+  '--cell-ui-ink': 'rgba(230, 226, 214, 0.6)',
+  '--cell-ui-beam': beam,
+  '--cell-ui-beam-core': core,
+  '--cell-ui-afterglow': afterglow,
+  '--cell-ui-decay': decay,
+  '--cell-ui-bloom': '6',
+  '--cell-ui-glass': 'rgba(255, 255, 255, 0.05)',
+  '--cell-ui-lamp': '30% 0%',
+  '--cell-ui-hot': '#ff5a4a',
+  '--cell-ui-warn': '#ffb224',
+  ...MAGMA,
+});
+
+/**
+ * The looks, by name. `p7`, the two-component phosphor, lands only if its second buffer fits the budget
+ * (decision 003); the dwell-bucketed beam lands with the harmonograph (#8).
+ */
+export const LOOKS: Record<string, Look> = {
+  flat: { blend: 'screen', glow: false, glass: false, tokens: dark('#e6e2d6', '#ffffff', '#8a857a', '250') },
+  amber: { blend: 'screen', glow: true, glass: true, tokens: dark('#ffb224', '#fff2d6', '#a8650a', '700') },
+  phosphor: { blend: 'screen', glow: true, glass: true, tokens: dark('#3dff8a', '#e8fff0', '#1f9c52', '900') },
+  ink: {
+    blend: 'multiply',
+    glow: false,
+    glass: false,
+    tokens: {
+      ...dark('#1b2330', '#000000', '#7d8794', '400'),
+      '--cell-ui-face': '#f6f3ea',
+      '--cell-ui-grid': 'rgba(27, 35, 48, 0.1)',
+      '--cell-ui-ink': 'rgba(27, 35, 48, 0.7)',
+      '--cell-ui-hot': '#c62a1c',
+      '--cell-ui-warn': '#b56b00',
+    },
+  },
+};
+
+export function lookOf(name: string): Look {
+  return LOOKS[name] ?? LOOKS.flat!;
+}

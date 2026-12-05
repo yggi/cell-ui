@@ -1,4 +1,44 @@
 // @yggi/cell-ui/dsp: the pure maths every view reads (decision 002's readings and projections), no host types.
+export {
+  INNER,
+  UNITS,
+  convert,
+  fraction,
+  niceStep,
+  place,
+  project,
+  ticksOf,
+  unproject,
+  unwrapped,
+  valueAt,
+  type Axis,
+  type Box,
+  type Dim,
+  type Placed,
+  type Projection,
+  type Tick,
+  type Unit,
+  type UnitContext,
+} from './axis';
+export {
+  PRESETS,
+  READINGS,
+  check,
+  levelMeterSpec,
+  refusal,
+  scopeSpec,
+  waveformSpec,
+  type Frame,
+  type Layer,
+  type LevelMeterOptions,
+  type Mark,
+  type Memory,
+  type PlotSpec,
+  type ReadingKind,
+  type ScopeOptions,
+  type Shape,
+  type WaveformOptions,
+} from './plot';
 export { LogAxis, bandCentres, logBands, logBandsInto, type BandOptions } from './bands';
 export { Spectra, autocorrelation, fft, hann, isPowerOfTwo, spectrumOf, type Spectrum } from './fft';
 export { Ballistics, CLIP, amplitudeOf, dbOf, levelOf, rms, type BallisticsOptions, type Level, type Metered } from './level';
