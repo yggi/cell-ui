@@ -20,3 +20,4 @@ The views were gathered from all four (surveyed at jambot cd60e46, quintenzirkel
 One line each; the record has the rationale. → [decisions/](decisions/README.md)
 
 - 001 · What cell-ui is: the family's shared views and components beside webmidi, audio first; source by tag, no runtime dependencies, three layers with a pure one; views take taps and plain props, never an app · → decisions/001-what-cell-ui-is.md
+- 002 · The Plot (proposed): a view is a frame and layers, a spec of plain data; axes by dimension and unit (log Hz is linear midi, a wrap is a pitch class, a step a circle of fifths); cartesian, polar and spiral projections; a reading pure, yielding a curve, a figure, a column or a grid; memory the history, the look its presentation; the named widgets presets of it · → decisions/002-the-plot.md

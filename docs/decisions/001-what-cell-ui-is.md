@@ -15,7 +15,7 @@ cell-universe needs a recorder's views next, and its decision 014 asks that a pr
 - **cell-universe is the first consumer and the testing ground**; Jambot and Cell studio take their views from here after it, each by an issue in its own repository once a tag has what it needs.
 - **One package, three layers**: `@yggi/cell-ui/dsp` pure (no host types, as cells' and cell-universe's cores), `@yggi/cell-ui/web` the browser without Svelte, `@yggi/cell-ui/widgets` the Svelte 5 views.
 - **Shipped as source at a tag** (`github:yggi/cell-ui#vX.Y.Z`): TypeScript and Svelte compiled by the consumer's Vite, as the family's other packages are consumed; Svelte 5 a peer; no runtime dependencies.
-- **A view knows no app**: it takes taps (live samples), buffers, events and plain props, and its colours are `--ui-*` tokens an app maps; an app's theory, context and stores stay the app's.
+- **A view knows no app**: it takes taps (live samples), buffers, events and plain props, and its colours are `--cell-ui-*` tokens an app maps; an app's theory, context and stores stay the app's.
 
 ## Why not the others
 
