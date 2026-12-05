@@ -1,0 +1,370 @@
+// Decision 002's renderer: a spec's layers read from their sources and drawn as marks through the frame's
+// projection, on any 2D context (so it can move to an OffscreenCanvas in a worker: decision 004), with the look's
+// beam (decision 003). Nothing is allocated a frame once the buffers have their sizes.
+
+import { fraction, place, project, unwrapped, type Box, type Placed, type UnitContext } from '../dsp/axis';
+import { Ballistics, amplitudeOf } from '../dsp/level';
+import { peakColumns, peakPyramid, type PeakPyramid } from '../dsp/peaks';
+import { check, type Layer, type PlotSpec } from '../dsp/plot';
+import { triggerAt } from '../dsp/trigger';
+import type { Tap } from './tap';
+import { lookOf, type Look, type Token } from './tokens';
+
+/** A recorded take, its channels at one rate. */
+export interface Take {
+  readonly channels: readonly Float32Array[];
+  readonly sampleRate: number;
+}
+
+/** What `<Plot sources={…}>` maps a layer's `source` to. */
+export type Source = Tap | Take | number | (() => number) | undefined;
+
+/** The part of a 2D context the renderer uses: a canvas's, an OffscreenCanvas's, or a test's recorder. */
+export type Ctx = Pick<
+  CanvasRenderingContext2D,
+  'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'stroke' | 'fill' | 'fillRect' | 'clearRect' | 'fillText' | 'save' | 'restore'
+> & {
+  strokeStyle: unknown;
+  fillStyle: unknown;
+  lineWidth: number;
+  globalAlpha: number;
+  lineCap: CanvasLineCap;
+  lineJoin: CanvasLineJoin;
+  font: string;
+  textAlign: CanvasTextAlign;
+  textBaseline: CanvasTextBaseline;
+};
+
+/** Which readings this renderer draws; the rest of decision 002's table lands with #7, #8 and #9. */
+export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold'] as const;
+
+/** The readings whose afterglow is kept as traces, at most this many. */
+const TRAIL = 24;
+
+interface Trace {
+  ys: Float32Array;
+  n: number;
+  /** ms since it was drawn. */
+  age: number;
+}
+
+interface LayerState {
+  buf?: Float32Array<ArrayBuffer>;
+  traces?: Trace[];
+  /** The newest trace's slot. */
+  head?: number;
+  lastSample?: number;
+  out?: Float32Array;
+}
+
+const isTap = (s: Source): s is Tap => typeof s === 'object' && s !== null && 'read' in s;
+const isTake = (s: Source): s is Take => typeof s === 'object' && s !== null && 'channels' in s && Array.isArray((s as Take).channels);
+const valueOf = (s: Source): number | undefined => (typeof s === 'function' ? s() : typeof s === 'number' ? s : undefined);
+
+/** A frame's resolved geometry: its axes placed, its box in device pixels. */
+export interface Geometry {
+  x: Placed;
+  y: Placed;
+  box: Box;
+  dpr: number;
+  /** Cartesian, neither axis wrapped nor log: values map to pixels linearly in their own units. */
+  linear: boolean;
+}
+
+export interface DrawArgs {
+  width: number;
+  height: number;
+  dpr: number;
+  /** ms since this view last drew. */
+  dt: number;
+  sources: Record<string, Source>;
+  tokens: Record<Token, string>;
+  /** The ladder's rung (decision 004). */
+  rung: number;
+  /** Fixes `auto` ranges and gives units their context. */
+  context?: UnitContext;
+}
+
+export class Renderer {
+  readonly spec: PlotSpec;
+  readonly refusals: { layer: number; why: string }[];
+  readonly look: Look;
+  private readonly states: LayerState[];
+  private readonly meters = new Map<Tap, { gain: number; meters: Ballistics[]; stepped: number }>();
+  private readonly pyramids = new WeakMap<Float32Array, PeakPyramid>();
+  private frameNo = 0;
+  private meterBuf: Float32Array<ArrayBuffer> = new Float32Array(0);
+
+  constructor(spec: PlotSpec) {
+    this.spec = spec;
+    this.look = lookOf(spec.look);
+    const refused = check(spec);
+    for (const [i, layer] of spec.layers.entries())
+      if (!refused.some((r) => r.layer === i) && !(DRAWN as readonly string[]).includes(layer.reading)) refused.push({ layer: i, why: `${layer.reading} is not drawn yet` });
+    this.refusals = refused;
+    this.states = spec.layers.map(() => ({}));
+  }
+
+  /** The frame's geometry for a canvas of this size: what a pointer is mapped back through. */
+  geometry(width: number, height: number, dpr: number, context: UnitContext = {}): Geometry {
+    const { x, y } = this.spec.frame;
+    const range = (a: typeof x, fallback: [number, number]): [number, number] => (Array.isArray(a.range) ? a.range : fallback);
+    return {
+      x: place(x, range(x, [0, 1]), context),
+      y: place(y, range(y, [0, 1]), context),
+      box: { x: 0, y: 0, w: width, h: height },
+      dpr,
+      linear: this.spec.frame.projection === 'cartesian' && !x.wrap && !y.wrap && !x.log && !y.log,
+    };
+  }
+
+  /** Draw one frame. */
+  draw(ctx: Ctx, a: DrawArgs): void {
+    this.frameNo++;
+    const g = this.geometry(a.width, a.height, a.dpr, a.context);
+    ctx.clearRect(0, 0, a.width, a.height);
+    for (const [i, layer] of this.spec.layers.entries()) {
+      if (this.refusals.some((r) => r.layer === i)) continue;
+      const source = a.sources[layer.source];
+      this.layer(ctx, g, layer, this.states[i]!, source, a);
+    }
+    if (a.rung >= 4) {
+      ctx.fillStyle = a.tokens['--cell-ui-ink'];
+      ctx.globalAlpha = 1;
+      ctx.font = `${11 * a.dpr}px system-ui, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('held', a.width - 6 * a.dpr, 6 * a.dpr);
+    }
+  }
+
+  private pt(g: Geometry, vx: number, vy: number): [number, number] {
+    // The common case, a cartesian frame on linear, unwrapped axes: one multiply-add a coordinate.
+    if (g.linear) return [g.box.x + ((vx - g.x.lo) / (g.x.hi - g.x.lo)) * g.box.w, g.box.y + (1 - (vy - g.y.lo) / (g.y.hi - g.y.lo)) * g.box.h];
+    return project(this.spec.frame.projection, g.box, fraction(g.x, vx), fraction(g.y, vy), unwrapped(g.x, vx));
+  }
+
+  /** A stroke in the look's beam: three passes with a hot core where the look glows (off from the ladder's third rung). */
+  private beam(ctx: Ctx, path: () => void, colour: string, core: string, w: number, rung: number, alpha = 1): void {
+    // Round joins only on the newest trace: on a faded one they cost the raster and show nothing.
+    const fresh = alpha === 1;
+    ctx.lineCap = fresh ? 'round' : 'butt';
+    ctx.lineJoin = fresh ? 'round' : 'bevel';
+    if (this.look.glow && rung < 3) {
+      ctx.strokeStyle = colour;
+      for (const [width, a] of [
+        [3.4, 0.09],
+        [1.9, 0.2],
+      ] as const) {
+        ctx.globalAlpha = a * alpha;
+        ctx.lineWidth = w * width;
+        path();
+        ctx.stroke();
+      }
+      ctx.strokeStyle = core;
+    } else ctx.strokeStyle = colour;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = w;
+    path();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  private layer(ctx: Ctx, g: Geometry, layer: Layer, s: LayerState, source: Source, a: DrawArgs): void {
+    const t = a.tokens;
+    const w = 1.5 * a.dpr;
+    switch (layer.reading) {
+      case 'wave': {
+        if (!isTap(source)) return;
+        const [t0, t1] = [g.x.lo, g.x.hi];
+        const n = Math.max(2, Math.round((t1 - t0) * source.sampleRate));
+        const triggered = layer.options?.triggered !== false;
+        const need = triggered ? n * 2 : n;
+        if (s.buf?.length !== need) s.buf = new Float32Array(need);
+        source.read(s.buf, Number(layer.options?.channel ?? 0));
+        let start = n;
+        if (triggered) {
+          const at = triggerAt(s.buf, { from: 0, to: n });
+          start = at < 0 ? n : at;
+        }
+        // The trace: n samples from `start`, interpolated at the fractional trigger.
+        // As many traces as stay above 2 % at this frame rate (ln 50 ≈ 3.9 τ), at most TRAIL; 8 from the ladder's second rung.
+        const tau = layer.memory?.kind === 'decay' ? layer.memory.tau : 0;
+        const slots = tau > 0 ? Math.min(a.rung >= 2 ? 8 : TRAIL, 1 + Math.ceil((3.9 * tau) / Math.max(a.dt, 16))) : 1;
+        s.traces ??= [];
+        s.head = ((s.head ?? -1) + 1) % slots;
+        for (const tr of s.traces) tr.age += a.dt;
+        let tr = s.traces[s.head];
+        if (!tr || tr.ys.length !== n) s.traces[s.head] = tr = { ys: new Float32Array(n), n, age: 0 };
+        tr.age = 0;
+        const i0 = Math.floor(start);
+        const f = start - i0;
+        for (let i = 0; i < n; i++) tr.ys[i] = (s.buf[i0 + i] ?? 0) * (1 - f) + (s.buf[i0 + i + 1] ?? 0) * f;
+        if (s.traces.length > slots) s.traces.length = slots;
+        // Oldest first, each faded by its age, so the newest lies on top.
+        for (let k = 1; k <= s.traces.length; k++) {
+          const old = s.traces[(s.head + k) % s.traces.length]!;
+          const alpha = old === tr ? 1 : tau > 0 ? Math.exp(-old.age / tau) : 0;
+          if (alpha < 0.02) continue;
+          this.beam(
+            ctx,
+            () => this.polyline(ctx, g, old.ys, old.n, t0, (t1 - t0) / (old.n - 1), a.rung),
+            old === tr ? t['--cell-ui-beam'] : t['--cell-ui-afterglow'],
+            t['--cell-ui-beam-core'],
+            w,
+            a.rung,
+            old === tr ? 1 : alpha * 0.8,
+          );
+        }
+        return;
+      }
+      case 'peaks': {
+        if (!isTake(source)) return;
+        const data = source.channels[Number(layer.options?.channel ?? 0)] ?? source.channels[0];
+        if (!data) return;
+        let p = this.pyramids.get(data);
+        if (!p) this.pyramids.set(data, (p = peakPyramid(data)));
+        // A column a CSS pixel: finer is lost on the eye and doubles the work at DPR 2.
+        const cols = Math.max(1, Math.round(g.box.w / a.dpr / (a.rung >= 2 ? 2 : 1)));
+        if (s.out?.length !== cols * 2) s.out = new Float32Array(cols * 2);
+        const from = g.x.lo * source.sampleRate;
+        const to = g.x.hi * source.sampleRate;
+        peakColumns(p, from, to, cols, s.out);
+        const out = s.out;
+        const dx = (g.x.hi - g.x.lo) / cols;
+        ctx.beginPath();
+        for (let c = 0; c < cols; c++) {
+          const [x, y] = this.pt(g, g.x.lo + (c + 0.5) * dx, out[c * 2 + 1]!);
+          if (c) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        for (let c = cols - 1; c >= 0; c--) {
+          const [x, y] = this.pt(g, g.x.lo + (c + 0.5) * dx, out[c * 2]!);
+          ctx.lineTo(x, y + a.dpr); // a hairline where min and max meet, so silence still shows
+        }
+        ctx.closePath();
+        ctx.fillStyle = t['--cell-ui-beam'];
+        ctx.globalAlpha = 0.85;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        return;
+      }
+      case 'playhead': {
+        const v = valueOf(source);
+        if (v === undefined || v < g.x.lo || v > g.x.hi) return;
+        this.needle(ctx, g, 'x', v, t['--cell-ui-beam-core'], a.dpr);
+        return;
+      }
+      case 'threshold': {
+        const v = valueOf(source);
+        if (v === undefined) return;
+        this.needle(ctx, g, 'y', v, t['--cell-ui-warn'], a.dpr, 'dBFS');
+        return;
+      }
+      case 'level': {
+        if (!isTap(source)) return;
+        const gainDb = valueOf(a.sources[String(layer.options?.gain ?? 'gain')]) ?? 0;
+        const m = this.meter(source, a, gainDb);
+        const floor = g.y.axis.unit === 'dBFS' ? Math.min(g.y.lo, g.y.hi) : -90;
+        const ofPeak = layer.options?.of === 'peak';
+        for (let c = 0; c < m.length; c++) {
+          const st = m[c]!.state;
+          const db = layer.memory?.kind === 'hold' ? st.holdDb : ofPeak ? st.peakDb : st.db;
+          const over = db >= -0.1 || st.clips > 0;
+          if (layer.mark === 'bars') {
+            const [x0, y0] = this.pt(g, c - 0.35, floor);
+            const [x1, y1] = this.pt(g, c + 0.35, Math.max(floor, db));
+            ctx.fillStyle = t['--cell-ui-beam'];
+            ctx.globalAlpha = 0.9;
+            ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+            ctx.globalAlpha = 1;
+            if (st.clips > 0) {
+              const [cx0, cy] = this.pt(g, c - 0.35, 0);
+              const [cx1] = this.pt(g, c + 0.35, 0);
+              ctx.fillStyle = t['--cell-ui-hot'];
+              ctx.fillRect(Math.min(cx0, cx1), cy, Math.abs(cx1 - cx0), 4 * a.dpr);
+            }
+          } else {
+            if (db <= floor) continue;
+            const [x0, y] = this.pt(g, c - 0.35, db);
+            const [x1] = this.pt(g, c + 0.35, db);
+            this.beam(
+              ctx,
+              () => (ctx.beginPath(), ctx.moveTo(x0, y), ctx.lineTo(x1, y)),
+              over ? t['--cell-ui-hot'] : t['--cell-ui-beam'],
+              t['--cell-ui-beam-core'],
+              2 * a.dpr,
+              a.rung,
+            );
+          }
+        }
+        return;
+      }
+    }
+  }
+
+  /** The tap's meters, stepped once a frame however many layers read them. */
+  private meter(tap: Tap, a: DrawArgs, gainDb: number): Ballistics[] {
+    let m = this.meters.get(tap);
+    if (!m) this.meters.set(tap, (m = { gain: gainDb, meters: Array.from({ length: tap.channels }, () => new Ballistics({ holdMs: 1500, floorDb: -90 })), stepped: -1 }));
+    if (m.stepped !== this.frameNo) {
+      m.stepped = this.frameNo;
+      const n = Math.min(8192, Math.max(1024, Math.round((a.dt / 1000) * tap.sampleRate)));
+      if (this.meterBuf.length !== n) this.meterBuf = new Float32Array(n);
+      const gain = amplitudeOf(gainDb);
+      for (let c = 0; c < tap.channels; c++) {
+        tap.read(this.meterBuf, c);
+        m.meters[c]!.step(this.meterBuf, a.dt, gain);
+      }
+    }
+    return m.meters;
+  }
+
+  /** Forget held peaks and clips: a meter's click. */
+  resetHolds(): void {
+    for (const m of this.meters.values()) for (const b of m.meters) b.reset();
+  }
+
+  private polyline(ctx: Ctx, g: Geometry, ys: Float32Array, n: number, x0: number, dx: number, rung: number): void {
+    ctx.beginPath();
+    const px = g.box.w / (rung >= 2 ? 2 : 1);
+    if (n <= px * 2) {
+      for (let i = 0; i < n; i++) {
+        const [x, y] = this.pt(g, x0 + i * dx, ys[i]!);
+        if (i) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      return;
+    }
+    // More samples than pixels: each column's min and max, so a peak between pixels is never dropped.
+    const per = n / px;
+    for (let c = 0; c < px; c++) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      const end = Math.min(n, Math.floor((c + 1) * per));
+      for (let i = Math.floor(c * per); i < end; i++) ((lo = Math.min(lo, ys[i]!)), (hi = Math.max(hi, ys[i]!)));
+      const tx = x0 + (c + 0.5) * per * dx;
+      const [x, y0] = this.pt(g, tx, lo);
+      const [, y1] = this.pt(g, tx, hi);
+      if (c) ctx.lineTo(x, y0);
+      else ctx.moveTo(x, y0);
+      ctx.lineTo(x, y1);
+    }
+  }
+
+  private needle(ctx: Ctx, g: Geometry, along: 'x' | 'y', v: number, colour: string, dpr: number, unit?: 'dBFS'): void {
+    // Across the other axis in 16 steps, so the needle bends with a polar or spiral frame.
+    const f = along === 'x' ? fraction(g.x, v) : fraction(g.y, v, unit);
+    ctx.beginPath();
+    for (let k = 0; k <= 16; k++) {
+      const fo = k / 16;
+      const [x, y] = along === 'x' ? project(this.spec.frame.projection, g.box, f, fo) : project(this.spec.frame.projection, g.box, fo, f);
+      if (k) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+  }
+}

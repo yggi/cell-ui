@@ -1,0 +1,179 @@
+<!--
+  Decision 002's one view: a spec (plain data) and the sources it names, drawn by the renderer on a canvas each
+  frame of the one loop (decision 004), under a graticule and glass on the compositor (decision 003). A layer the
+  frame cannot draw shows why, never a blank.
+-->
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import { ticksOf } from '../dsp/axis';
+  import type { PlotSpec } from '../dsp/plot';
+  import { fitCanvas, onThemeChange, resolveTokens } from '../web/canvas';
+  import { onFrames, onScreen } from '../web/frames';
+  import { Renderer, type Geometry, type Source } from '../web/render';
+  import { lookOf } from '../web/tokens';
+
+  interface Props {
+    spec: PlotSpec;
+    sources: Record<string, Source>;
+    /** Redrawn every frame of the loop at most this often (ms); `live: false` redraws only when a prop changes. */
+    every?: number;
+    live?: boolean;
+    /** What a screen reader hears for the picture. */
+    label: string;
+    /** Anything an app lays over the picture (handles, a selection), given the frame's geometry in CSS pixels. */
+    overlay?: Snippet<[Geometry]>;
+    /** Called with each frame's drawing time, ms: what the demo shows under a view. */
+    onframe?: (ms: number) => void;
+  }
+
+  let { spec, sources, every = 0, live = true, label, overlay, onframe }: Props = $props();
+
+  let root: HTMLDivElement;
+  let canvas: HTMLCanvasElement;
+  let box = $state.raw({ width: 0, height: 0 });
+
+  const renderer = $derived(new Renderer(spec));
+  const look = $derived(lookOf(spec.look));
+  const geometry = $derived(renderer.geometry(box.width, box.height, 1));
+  const cartesian = $derived(spec.frame.projection === 'cartesian');
+  const xTicks = $derived(cartesian && box.width ? ticksOf(geometry.x) : []);
+  const yTicks = $derived(cartesian && box.height ? ticksOf(geometry.y) : []);
+
+  // What the frame callback reads: plain variables, written by effects, never a $derived read inside a frame (decision 004).
+  let current: Renderer;
+  let currentSources: Record<string, Source> = {};
+  let tokens: ReturnType<typeof resolveTokens>;
+  let rung = 0;
+
+  $effect(() => {
+    current = renderer;
+    currentSources = sources;
+    tokens = resolveTokens(root, spec.look);
+    if (!live) draw(0, 0);
+  });
+
+  function draw(dt: number, r: number): void {
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !current) return;
+    const t0 = performance.now();
+    const fitted = fitCanvas(canvas, r >= 2 ? 1 : 2);
+    if (r !== rung) {
+      rung = r;
+      root.dataset.rung = String(r);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    current.draw(ctx, { ...fitted, dt, sources: currentSources, tokens, rung: r });
+    onframe?.(performance.now() - t0);
+  }
+
+  onMount(() => {
+    const seen = onScreen(root);
+    const resize = new ResizeObserver(() => {
+      box = { width: canvas.clientWidth, height: canvas.clientHeight };
+      if (!live) draw(0, rung);
+    });
+    resize.observe(canvas);
+    const theme = onThemeChange(() => (tokens = resolveTokens(root, spec.look)));
+    const stop = live
+      ? onFrames(
+          (_t, dt, r) => seen.visible() && draw(dt, r),
+          () => every,
+        )
+      : () => {};
+    return () => {
+      stop();
+      theme();
+      resize.disconnect();
+      seen.stop();
+    };
+  });
+</script>
+
+<div class="cell-ui-plot" class:glass={look.glass} data-look={spec.look} bind:this={root} role="img" aria-label={label}>
+  {#if cartesian}
+    <svg class="graticule" aria-hidden="true">
+      {#each xTicks as tick (tick.label)}
+        <line x1="{tick.at * 100}%" x2="{tick.at * 100}%" y1="0" y2="100%" class:major={tick.major} />
+        {#if tick.at > 0.04 && tick.at < 0.97}<text x="{tick.at * 100}%" y="100%" dx="3" dy="-4">{tick.label}</text>{/if}
+      {/each}
+      {#each yTicks as tick (tick.label)}
+        <line y1="{(1 - tick.at) * 100}%" y2="{(1 - tick.at) * 100}%" x1="0" x2="100%" class:major={tick.major} />
+        {#if tick.at > 0.08 && tick.at < 0.97}<text y="{(1 - tick.at) * 100}%" x="3" dy="-3">{tick.label}</text>{/if}
+      {/each}
+    </svg>
+  {/if}
+  <canvas bind:this={canvas} style:mix-blend-mode={look.blend}></canvas>
+  {#if renderer.refusals.length}
+    <ul class="refused">
+      {#each renderer.refusals as r (r.layer)}
+        <li>layer {r.layer + 1}: {r.why}</li>
+      {/each}
+    </ul>
+  {/if}
+  {#if overlay && box.width}
+    <div class="overlay">{@render overlay(geometry)}</div>
+  {/if}
+</div>
+
+<style>
+  .cell-ui-plot {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 40px;
+    overflow: hidden;
+    background: var(--cell-ui-face, #0a0b0d);
+    border-radius: 4px;
+    contain: strict;
+    isolation: isolate;
+  }
+  canvas,
+  .graticule,
+  .overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .graticule {
+    pointer-events: none;
+    font:
+      10px/1 system-ui,
+      sans-serif;
+  }
+  .graticule line {
+    stroke: var(--cell-ui-grid, rgba(230, 226, 214, 0.08));
+    stroke-width: 1;
+  }
+  .graticule line.major {
+    stroke-width: 1.5;
+  }
+  .graticule text {
+    fill: var(--cell-ui-ink, rgba(230, 226, 214, 0.6));
+  }
+  /* The glass: a sheen lit from the lamp and a vignette, on the compositor; off from the ladder's third rung. */
+  .glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(120% 90% at var(--cell-ui-lamp, 30% 0%), var(--cell-ui-glass, rgba(255, 255, 255, 0.05)), transparent 60%),
+      radial-gradient(140% 120% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45));
+  }
+  :global(.cell-ui-plot[data-rung='3'])::after,
+  :global(.cell-ui-plot[data-rung='4'])::after {
+    display: none;
+  }
+  .refused {
+    position: absolute;
+    inset: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--cell-ui-warn, #ffb224);
+    font:
+      12px/1.4 system-ui,
+      sans-serif;
+  }
+</style>

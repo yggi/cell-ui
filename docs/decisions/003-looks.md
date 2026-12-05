@@ -27,11 +27,13 @@ The token names are listed once, in `src/web/tokens.ts`; the canvas bridge, the 
 - **A hot core**: a near-white core inside the beam's colour, three passes of one path (Quintenzirkel's `beam`: 3.4w at α .09, 1.9w at α .20, w at α 1; its `spark` for a spot).
 - **Afterglow**: a layer's `decay` memory keeps `exp(-dt/τ)` of what it drew, so a late frame fades by the time that passed and lag never smears or freezes a figure; a look gives τ's default (`--cell-ui-decay`, ms) and a layer may set its own.
 - **Two-component phosphor** (the `p7` look): a short bright flash in one colour and a long tail in another, two buffers with two time constants; it doubles the memory's cost and is kept only if the demo's measurements allow it.
-- **No residue**: fading an 8-bit canvas by alpha stalls short of zero and leaves ghosts; figures up to 512 × 512 (scope, harmonograph, Lissajous) keep their memory in a `Float32Array` and blit it; larger images are measured against a canvas fade with a floor, and the choice is named here when it is made.
+- **No residue**: fading an 8-bit canvas by alpha stalls short of zero and leaves ghosts; figures up to 512 × 512 (harmonograph, Lissajous) keep their memory in a `Float32Array` and blit it; larger images are measured against a canvas fade with a floor, and the choice is named here when it is made.
+- **A trace's afterglow is its traces kept** (`web/render.ts`, #6): a scope's `decay` keeps as many past traces as stay above 2 % (3.9 τ at the frame rate, at most 24, 8 from the ladder's second rung) and draws each at `exp(-age/τ)`; exact at any DPR, with no buffer and no residue, since a trace below 2 % is not drawn.
 
 **Bloom: both, chosen on a view or by measurement**: `bloom: 'auto' | 'stroke' | 'css' | 'none'`, `auto` the default.
 `stroke` is the multi-pass stroke (Quintenzirkel's: no second canvas, its cost on the main thread); `css` a CSS blur over a second canvas (`filter: blur(var(--cell-ui-bloom))`, `mix-blend-mode: screen`: one `drawImage` a frame, then the GPU's).
 `auto` draws 30 frames each way when a view mounts and keeps the one with the lower main-thread time a frame, measured again when the ladder (decision 004) steps; on the ladder's third rung bloom is off whichever was chosen.
+`stroke` is drawn since #6, and `css` and `auto` land with #8, where the harmonograph's figure is the case that decides between them.
 A look without glow (`flat`, `ink`) has none.
 
 **Ramps are perceptual**: an image's ramp is its five `--cell-ui-ramp-*` stops interpolated in OKLab, not RGB, so equal steps of level look like equal steps of light; the default stops are a magma-like ramp (black, deep blue, magenta, orange, pale yellow), close to Cell studio's `TIME.ramp` and readable with the common colour-vision deficiencies.
@@ -84,6 +86,7 @@ The same memory reads in each look's own way: a `hold` is a thin line in `flat`,
 
 ## Consequences
 
+- The `flat`, `amber`, `phosphor` and `ink` looks' tokens are in `web/tokens.ts`; `p7` and the dwell-bucketed beam land with #8.
 - Bloom and glass cost under 0.5 ms of main thread a frame each at 400 × 400 and DPR 2, measured on the demo on a desktop and on the tablet; the numbers, and which bloom `auto` picks on each, are written here when the looks land (#6, #8).
 - The mockups (2026-12-05, headless Chromium at 1280 px, DPR 1) put each tube look at about 3.5 ms a frame with the float buffer against 1.2 ms with the 8-bit fade: the float buffer is what the real version must bring down to fit decision 004's 6 ms for all views.
 - A still ratio (3:2 at 0 cents) on the harmonograph leaves no visible residue after 10 τ: every pixel back to the face's value.

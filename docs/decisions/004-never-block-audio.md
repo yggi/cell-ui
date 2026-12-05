@@ -38,5 +38,7 @@ Quintenzirkel's rule for a record of time: never join two times with no mark bet
 ## Consequences
 
 - Tests, with #6: a view given a 200 ms stall draws its next frame correctly with its reset mark; the ladder steps down and back up under a synthetic load (a busy loop of a set length a frame).
+- Since #6 (`web/frames.test.ts`): the ladder steps one rung a second down to held under 60 ms frames, comes back up once the load goes, and holds between 26 and 45 ms; a scope given a 200 ms stall draws its afterglow at `exp(-200/τ)` (`web/render.test.ts`); the gap mark lands with the first reading that integrates (#7, #8).
+- Measured on the demo (headless Chromium at DPR 2 in a cloud container, 2026-12-05, #6): Scope 0.8–1.1 ms and LevelMeter 0.6–0.8 ms a drawn frame, 1.4–1.85 ms together; a Waveform of 1 700 CSS pixels 1.8–3 ms a draw, drawn only when its view changes (the playhead is an element).
 - Eight live views on the demo at DPR 2 stay under the 6 ms budget on four cores in Chromium; the numbers measured are written here when they are.
 - cell-universe's recorder proves the recorder rule: a take is sample-identical to its input with the main thread blocked 2000 ms in the middle of it (yggi/cell-universe#14).

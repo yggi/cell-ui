@@ -1,0 +1,302 @@
+// Decision 002's Plot as plain data: a frame and its layers, the readings declared by what they yield, the check
+// that refuses a layer the frame cannot draw (with a message, never a blank), and the presets as specs.
+
+import { UNITS, type Axis, type Dim, type Projection, type Unit } from './axis';
+
+export interface Frame {
+  x: Axis;
+  y: Axis;
+  projection: Projection;
+}
+
+export type Mark = 'line' | 'band' | 'area' | 'bars' | 'dots' | 'image' | 'needle' | 'rects';
+
+export type Memory =
+  { kind: 'hold'; ms: number; fall?: number } | { kind: 'decay'; tau: number } | { kind: 'trail'; count: number } | { kind: 'scroll'; ms: number } | { kind: 'accumulate' };
+
+export interface Layer {
+  /** A source's name, resolved from those the app hands `<Plot>` beside the spec. */
+  source: string;
+  /** A registered reading, by name. */
+  reading: string;
+  options?: Record<string, number | string | boolean>;
+  mark: Mark;
+  memory?: Memory;
+  /** A third quantity, as brightness or colour. */
+  z?: Axis;
+  /** How the layer is coloured (decision 003): by pitch where it yields frequency, else the look's beam. */
+  colour?: 'pitch' | 'ramp' | 'beam';
+}
+
+export interface PlotSpec {
+  frame: Frame;
+  layers: Layer[];
+  /** A named look (decision 003). */
+  look: string;
+}
+
+export type Shape = 'curve' | 'figure' | 'column' | 'grid';
+
+/** What a reading yields: its shape, the dimensions it places things on (with their units), the marks it suits. */
+export interface ReadingKind {
+  shape: Shape;
+  /** Dimensions the reading's output lies along, each in a unit; one of them may be `one`: a single value drawn across. */
+  yields: { dim: Dim; unit: Unit }[];
+  /** Yields a third quantity, for a `z` axis or a mark's brightness. */
+  z?: { dim: Dim; unit: Unit };
+  /** Binned (chroma, bars): may sit on a wrap with a step other than 1. */
+  binned?: boolean;
+  marks: Mark[];
+  /** Which source a reading takes. */
+  takes: 'tap' | 'take' | 'value' | 'events';
+}
+
+/**
+ * Every reading decision 002's presets table names, declared by what it yields. A consumer registers its own
+ * under its own name (`READINGS[name] = …`); which ones `<Plot>` draws yet is the renderer's (src/web/render.ts).
+ */
+export const READINGS: Record<string, ReadingKind> = {
+  wave: {
+    shape: 'curve',
+    yields: [
+      { dim: 'time', unit: 's' },
+      { dim: 'level', unit: 'FS' },
+    ],
+    marks: ['line', 'dots', 'area'],
+    takes: 'tap',
+  },
+  peaks: {
+    shape: 'column',
+    yields: [
+      { dim: 'time', unit: 's' },
+      { dim: 'level', unit: 'FS' },
+    ],
+    marks: ['band', 'line'],
+    takes: 'take',
+  },
+  playhead: { shape: 'curve', yields: [{ dim: 'time', unit: 's' }], marks: ['needle'], takes: 'value' },
+  level: {
+    shape: 'curve',
+    yields: [
+      { dim: 'index', unit: 'channel' },
+      { dim: 'level', unit: 'dBFS' },
+    ],
+    binned: true,
+    marks: ['bars', 'dots', 'needle'],
+    takes: 'tap',
+  },
+  threshold: { shape: 'curve', yields: [{ dim: 'level', unit: 'dBFS' }], marks: ['needle'], takes: 'value' },
+  spectrum: {
+    shape: 'curve',
+    yields: [
+      { dim: 'frequency', unit: 'Hz' },
+      { dim: 'level', unit: 'dBFS' },
+    ],
+    marks: ['line', 'area', 'dots', 'bars'],
+    takes: 'tap',
+  },
+  spectra: {
+    shape: 'column',
+    yields: [
+      { dim: 'frequency', unit: 'Hz' },
+      { dim: 'time', unit: 's' },
+    ],
+    z: { dim: 'level', unit: 'dBFS' },
+    marks: ['image'],
+    takes: 'tap',
+  },
+  spectrogram: {
+    shape: 'grid',
+    yields: [
+      { dim: 'time', unit: 's' },
+      { dim: 'frequency', unit: 'Hz' },
+    ],
+    z: { dim: 'level', unit: 'dBFS' },
+    marks: ['image'],
+    takes: 'take',
+  },
+  cwt: {
+    shape: 'grid',
+    yields: [
+      { dim: 'time', unit: 's' },
+      { dim: 'frequency', unit: 'Hz' },
+    ],
+    z: { dim: 'level', unit: 'dBFS' },
+    marks: ['image'],
+    takes: 'take',
+  },
+  pitch: { shape: 'curve', yields: [{ dim: 'frequency', unit: 'Hz' }], marks: ['needle'], takes: 'tap' },
+  cents: { shape: 'curve', yields: [{ dim: 'interval', unit: 'cents' }], marks: ['needle'], takes: 'tap' },
+  chroma: {
+    shape: 'curve',
+    yields: [
+      { dim: 'frequency', unit: 'midi' },
+      { dim: 'level', unit: 'dB' },
+    ],
+    binned: true,
+    marks: ['bars', 'dots'],
+    takes: 'tap',
+  },
+  xy: {
+    shape: 'figure',
+    yields: [
+      { dim: 'level', unit: 'FS' },
+      { dim: 'level', unit: 'FS' },
+    ],
+    marks: ['line', 'dots'],
+    takes: 'tap',
+  },
+  forks: {
+    shape: 'figure',
+    yields: [
+      { dim: 'level', unit: 'FS' },
+      { dim: 'level', unit: 'FS' },
+    ],
+    marks: ['line', 'dots'],
+    takes: 'value',
+  },
+  events: {
+    shape: 'grid',
+    yields: [
+      { dim: 'time', unit: 's' },
+      { dim: 'frequency', unit: 'midi' },
+    ],
+    z: { dim: 'level', unit: 'FS' },
+    marks: ['rects', 'dots'],
+    takes: 'events',
+  },
+};
+
+/** Why a layer cannot be drawn on its frame, or undefined when it can. */
+export function refusal(frame: Frame, layer: Layer, readings: Record<string, ReadingKind> = READINGS): string | undefined {
+  const kind = readings[layer.reading];
+  if (!kind) return `no reading is called ${layer.reading}`;
+  if (!kind.marks.includes(layer.mark)) return `${layer.reading} is not drawn as ${layer.mark}; it is drawn as ${kind.marks.join(', ')}`;
+  const axes = [frame.x, frame.y, ...(layer.z ? [layer.z] : [])];
+  for (const a of [frame.x, frame.y, layer.z]) if (a && !(UNITS[a.dim] as readonly string[]).includes(a.unit)) return `${a.unit} is not a unit of ${a.dim}`;
+  // Each yielded dimension needs an axis of it; two of one dimension (xy) need two.
+  const left = [...axes];
+  for (const y of kind.yields) {
+    const i = left.findIndex((a) => a.dim === y.dim);
+    if (i < 0) return `${layer.reading} yields ${y.dim}, which this frame has no axis for${kind.z ? '' : ' (nor a z)'}`;
+    if (y.dim === 'index' && left[i]!.unit !== y.unit) return `${layer.reading} yields ${y.unit}, not ${left[i]!.unit}`;
+    left.splice(i, 1);
+  }
+  for (const a of [frame.x, frame.y])
+    if (a.wrap && (a.wrap.step ?? 1) !== 1 && !kind.binned && kind.yields.some((y) => y.dim === a.dim))
+      return `a wrap with step ${a.wrap.step} tears ${layer.reading}, which is continuous: use a binned reading (chroma)`;
+  return undefined;
+}
+
+/** Every layer's refusal, by index; empty when the whole spec draws. */
+export function check(spec: PlotSpec, readings: Record<string, ReadingKind> = READINGS): { layer: number; why: string }[] {
+  return spec.layers.flatMap((layer, i) => {
+    const why = refusal(spec.frame, layer, readings);
+    return why ? [{ layer: i, why }] : [];
+  });
+}
+
+const time = (range?: [number, number]): Axis => ({ dim: 'time', unit: 's', ...(range ? { range } : { range: 'auto' }) });
+const fs: Axis = { dim: 'level', unit: 'FS', range: [-1, 1] };
+const dbfs = (floor = -60): Axis => ({ dim: 'level', unit: 'dBFS', range: [floor, 0] });
+const hz: Axis = { dim: 'frequency', unit: 'Hz', log: true, range: [27.5, 16000], ticks: 'octaves' };
+const cart = (x: Axis, y: Axis): Frame => ({ x, y, projection: 'cartesian' });
+
+export interface ScopeOptions {
+  /** How long the screen is, ms: 10 by default. */
+  ms?: number;
+  /** Whether the sweep starts on a rising edge: true by default. */
+  triggered?: boolean;
+  /** The afterglow's τ, ms; 0 for none: 120 by default. */
+  tau?: number;
+  channel?: number;
+  look?: string;
+}
+
+export const scopeSpec = ({ ms = 10, triggered = true, tau = 120, channel = 0, look = 'amber' }: ScopeOptions = {}): PlotSpec => ({
+  frame: cart(time([0, ms / 1000]), fs),
+  layers: [{ source: 'tap', reading: 'wave', options: { triggered, channel }, mark: 'line', ...(tau > 0 ? { memory: { kind: 'decay', tau } } : {}) }],
+  look,
+});
+
+export interface WaveformOptions {
+  /** The view, in seconds of the take. */
+  view: [number, number];
+  /** Draw the playhead on the canvas: true by default; `Waveform` lays it over as an element instead, so the take is not redrawn as it moves. */
+  playhead?: boolean;
+  look?: string;
+}
+
+export const waveformSpec = ({ view, playhead = true, look = 'flat' }: WaveformOptions): PlotSpec => ({
+  frame: cart(time(view), fs),
+  layers: [{ source: 'take', reading: 'peaks', mark: 'band' }, ...(playhead ? [{ source: 'playhead', reading: 'playhead', mark: 'needle' } as const] : [])],
+  look,
+});
+
+export interface LevelMeterOptions {
+  channels?: number;
+  /** The meter's floor, dBFS: −60 by default. */
+  floor?: number;
+  /** How long a peak is held, ms: 1500 by default. */
+  holdMs?: number;
+  look?: string;
+}
+
+export const levelMeterSpec = ({ channels = 1, floor = -60, holdMs = 1500, look = 'flat' }: LevelMeterOptions = {}): PlotSpec => ({
+  frame: cart({ dim: 'index', unit: 'channel', range: [-0.5, channels - 0.5] }, dbfs(floor)),
+  layers: [
+    { source: 'tap', reading: 'level', mark: 'bars' },
+    { source: 'tap', reading: 'level', options: { of: 'peak' }, mark: 'dots', memory: { kind: 'hold', ms: holdMs, fall: 20 } },
+    { source: 'trigger', reading: 'threshold', mark: 'needle' },
+  ],
+  look,
+});
+
+/** Decision 002's presets table, row by row, as specs: each one `check` accepts (`plot.test.ts`). */
+export const PRESETS: Record<string, PlotSpec> = {
+  Scope: scopeSpec(),
+  Waveform: waveformSpec({ view: [0, 10] }),
+  LevelMeter: levelMeterSpec({ channels: 2 }),
+  Spectrum: {
+    frame: cart(hz, dbfs(-90)),
+    layers: [
+      { source: 'tap', reading: 'spectrum', mark: 'area', memory: { kind: 'hold', ms: 500, fall: 12 }, colour: 'pitch' },
+      { source: 'tap', reading: 'pitch', mark: 'needle' },
+    ],
+    look: 'amber',
+  },
+  Waterfall: {
+    frame: cart(hz, time()),
+    layers: [{ source: 'tap', reading: 'spectra', mark: 'image', memory: { kind: 'scroll', ms: 8000 }, z: dbfs(-90), colour: 'pitch' }],
+    look: 'flat',
+  },
+  Spectrograph: { frame: cart(time(), hz), layers: [{ source: 'take', reading: 'spectrogram', mark: 'image', z: dbfs(-90), colour: 'pitch' }], look: 'flat' },
+  Scalogram: { frame: cart(time(), hz), layers: [{ source: 'take', reading: 'cwt', mark: 'image', z: dbfs(-90), colour: 'pitch' }], look: 'flat' },
+  Lissajous: { frame: cart(fs, fs), layers: [{ source: 'tap', reading: 'xy', mark: 'line', memory: { kind: 'decay', tau: 700 } }], look: 'amber' },
+  Harmonograph: { frame: cart(fs, fs), layers: [{ source: 'forks', reading: 'forks', mark: 'line', memory: { kind: 'decay', tau: 700 } }], look: 'amber' },
+  Tuner: {
+    frame: cart({ dim: 'interval', unit: 'cents', range: [-50, 50] }, dbfs()),
+    layers: [{ source: 'tap', reading: 'cents', mark: 'needle', memory: { kind: 'hold', ms: 300 } }],
+    look: 'flat',
+  },
+  Wheel: {
+    frame: { x: { ...hz, wrap: { period: 12 } }, y: time(), projection: 'polar' },
+    layers: [{ source: 'tap', reading: 'spectra', mark: 'image', memory: { kind: 'scroll', ms: 8000 }, z: dbfs(-90), colour: 'pitch' }],
+    look: 'flat',
+  },
+  Helix: {
+    frame: { x: { dim: 'frequency', unit: 'midi', range: [21, 108], wrap: { period: 12 } }, y: { dim: 'level', unit: 'dB', range: [-70, 0] }, projection: 'spiral' },
+    layers: [{ source: 'tap', reading: 'spectrum', mark: 'line', memory: { kind: 'decay', tau: 400 }, colour: 'pitch' }],
+    look: 'amber',
+  },
+  Fifths: {
+    frame: { x: { dim: 'frequency', unit: 'midi', range: [0, 12], wrap: { period: 12, step: 7 } }, y: { dim: 'level', unit: 'dB', range: [-40, 0] }, projection: 'polar' },
+    layers: [{ source: 'tap', reading: 'chroma', mark: 'bars', memory: { kind: 'hold', ms: 800, fall: 12 }, colour: 'pitch' }],
+    look: 'amber',
+  },
+  'Piano roll': {
+    frame: cart(time(), { dim: 'frequency', unit: 'midi', range: [21, 108], ticks: 'notes' }),
+    layers: [{ source: 'events', reading: 'events', mark: 'rects', z: fs, colour: 'pitch' }],
+    look: 'flat',
+  },
+};
