@@ -36,6 +36,12 @@ A look without glow (`flat`, `ink`) has none.
 
 **Ramps are perceptual**: an image's ramp is its five `--cell-ui-ramp-*` stops interpolated in OKLab, not RGB, so equal steps of level look like equal steps of light; the default stops are a magma-like ramp (black, deep blue, magenta, orange, pale yellow), close to Cell studio's `TIME.ramp` and readable with the common colour-vision deficiencies.
 
+**Pitch is coloured by pitch, by default** (the owner, 2026-12-05: "use chromatic pitch gradient/colors/bands hue-ramp by default"): a layer's `colour: 'pitch' | 'ramp' | 'beam'`, `pitch` wherever an axis or a z is frequency or interval, `ramp` for an image whose only quantity is level, `beam` the look's own trace.
+The colours are the hub's [`pitch-colour`](https://github.com/yggi/music-commons/tree/main/contracts/pitch-colour) contract, version 1, in `dsp/pitch-colour.ts`, run against a copy of its vectors: C red, D orange, E yellow, F green, G light blue, A violet, B pink, linear between; C4 to B4 at full saturation, each octave above lighter, each below darker.
+Notes take its stepped form (a roll's notes, chroma bars, the fifths' segments); continuous frequency its smooth form (a spectrum's bands and area, the spiral's dots).
+A spectrograph's rows are coloured by their frequency with level as lightness, through a table of 256 entries computed once a mount (`pitchTable`), never a conversion a band a frame.
+The family's projects colour pitch the same way because the hub holds the rule, cells' `positionHue` among them (yggi/cells#1051).
+
 **Tokens**, dark defaults, an app mapping its own (cell-universe: `--cell-ui-beam: var(--accent)`):
 
 | Token                                               | Is                                                 |
