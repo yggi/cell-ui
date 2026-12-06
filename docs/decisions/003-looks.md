@@ -41,7 +41,8 @@ A look without glow (`flat`, `ink`) has none.
 **Pitch is coloured by pitch, by default** (the owner, 2026-12-05: "use chromatic pitch gradient/colors/bands hue-ramp by default"): a layer's `colour: 'pitch' | 'ramp' | 'beam'`, `pitch` wherever an axis or a z is frequency or interval, `ramp` for an image whose only quantity is level, `beam` the look's own trace.
 The colours are the hub's [`pitch-colour`](https://github.com/yggi/music-commons/tree/main/contracts/pitch-colour) contract, version 1, in `dsp/pitch-colour.ts`, run against a copy of its vectors: C red, D orange, E yellow, F green, G light blue, A violet, B pink, linear between; C4 to B4 at full saturation, each octave above lighter, each below darker.
 Notes take its stepped form (a roll's notes, chroma bars, the fifths' segments); continuous frequency its smooth form (a spectrum's bands and area, the spiral's dots).
-A spectrograph's rows are coloured by their frequency with level as lightness, through a table of 256 entries computed once a mount (`pitchTable`), never a conversion a band a frame.
+A spectrograph's and a waterfall's rows are coloured by their frequency with level as lightness, from the face at silence through the pitch's colour to near white at full scale, through a table of every band at 256 levels computed once a mount (`toneTable`, from `pitchTable`), never a conversion a band a frame.
+A spectrum's area and line are painted by one gradient along its frequency axis, a linear one on a cartesian frame and a conic one round a wheel, made once a size.
 The family's projects colour pitch the same way because the hub holds the rule, cells' `positionHue` among them (yggi/cells#1051).
 
 **Tokens**, dark defaults, an app mapping its own (cell-universe: `--cell-ui-beam: var(--accent)`):

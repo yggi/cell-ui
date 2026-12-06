@@ -2,10 +2,16 @@
 // projection, on any 2D context (so it can move to an OffscreenCanvas in a worker: decision 004), with the look's
 // beam (decision 003). Nothing is allocated a frame once the buffers have their sizes.
 
-import { fraction, place, project, unwrapped, type Box, type Placed, type UnitContext } from '../dsp/axis';
+import { fraction, place, project, unwrapped, valueAt, type Box, type Placed, type UnitContext } from '../dsp/axis';
+import { bandCentres, logBandsInto } from '../dsp/bands';
+import { Spectra } from '../dsp/fft';
 import { Ballistics, amplitudeOf } from '../dsp/level';
 import { peakColumns, peakPyramid, type PeakPyramid } from '../dsp/peaks';
+import { estimatePitch } from '../dsp/pitch';
+import { midiOf, pitchHex, pitchTable } from '../dsp/pitch-colour';
 import { check, type Layer, type PlotSpec } from '../dsp/plot';
+import { rampTable, rgbOf } from '../dsp/ramp';
+import { foldOctaves, type Spectrogram } from '../dsp/spectrogram';
 import { triggerAt } from '../dsp/trigger';
 import type { Tap } from './tap';
 import { lookOf, type Look, type Token } from './tokens';
@@ -17,13 +23,27 @@ export interface Take {
 }
 
 /** What `<Plot sources={…}>` maps a layer's `source` to. */
-export type Source = Tap | Take | number | (() => number) | undefined;
+export type Source = Tap | Take | Spectrogram | number | (() => number) | undefined;
 
 /** The part of a 2D context the renderer uses: a canvas's, an OffscreenCanvas's, or a test's recorder. */
 export type Ctx = Pick<
   CanvasRenderingContext2D,
-  'beginPath' | 'moveTo' | 'lineTo' | 'closePath' | 'stroke' | 'fill' | 'fillRect' | 'clearRect' | 'fillText' | 'save' | 'restore'
+  | 'beginPath'
+  | 'moveTo'
+  | 'lineTo'
+  | 'closePath'
+  | 'stroke'
+  | 'fill'
+  | 'fillRect'
+  | 'clearRect'
+  | 'fillText'
+  | 'save'
+  | 'restore'
+  | 'drawImage'
+  | 'createLinearGradient'
+  | 'createConicGradient'
 > & {
+  imageSmoothingEnabled: boolean;
   strokeStyle: unknown;
   fillStyle: unknown;
   lineWidth: number;
@@ -35,8 +55,80 @@ export type Ctx = Pick<
   textBaseline: CanvasTextBaseline;
 };
 
-/** Which readings this renderer draws; the rest of decision 002's table lands with #7, #8 and #9. */
-export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold'] as const;
+/** Which readings this renderer draws; the rest of decision 002's table lands with #8 and #9. */
+export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram'] as const;
+
+/** How often a pitch needle is estimated, ms. */
+export const PITCH_EVERY = 100;
+
+/** How far behind a scrolled image may catch up, ms, before it marks the gap instead (decision 004). */
+export const CATCH_UP = 100;
+
+/** An image a layer keeps: its pixels, and where it is drawn from. */
+interface Img {
+  data: Uint8ClampedArray<ArrayBuffer>;
+  w: number;
+  h: number;
+  /** What it is an image of: a spectrogram's levels, or the waterfall's size. */
+  of: unknown;
+  surface?: Surface;
+  pixels?: ImageData;
+  /** Columns coloured so far (a spectrogram's). */
+  coloured: number;
+}
+
+interface Surface {
+  canvas: OffscreenCanvas | HTMLCanvasElement;
+  ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+}
+
+/** A canvas off the screen to keep an image on; none where there is no canvas (a test). */
+function surfaceOf(w: number, h: number): Surface | undefined {
+  const canvas =
+    typeof OffscreenCanvas !== 'undefined'
+      ? new OffscreenCanvas(w, h)
+      : typeof document !== 'undefined'
+        ? Object.assign(document.createElement('canvas'), { width: w, height: h })
+        : undefined;
+  const ctx = canvas?.getContext('2d') as Surface['ctx'] | null | undefined;
+  return canvas && ctx ? { canvas, ctx } : undefined;
+}
+
+/** A CSS colour as RGB, for `#rgb`, `#rrggbb`, `rgb()` and `rgba()`; `fallback` for anything else. */
+export function rgbOfCss(css: string, fallback: [number, number, number] = [0, 0, 0]): [number, number, number] {
+  const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(css.trim());
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  try {
+    return rgbOf(css);
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * A colour for every band at every level (bands × 256, RGB): by the band's pitch, from the face at silence to the
+ * pitch's colour and on toward white at full scale (decision 003), or the look's ramp, the same for every band.
+ */
+export function toneTable(bands: number, lowHz: number, perOctave: number, colour: 'pitch' | 'ramp', tokens: Record<Token, string>): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(bands * 256 * 3);
+  if (colour === 'ramp') {
+    const ramp = rampTable([0, 1, 2, 3, 4].map((i) => tokens[`--cell-ui-ramp-${i}` as Token]));
+    for (let b = 0; b < bands; b++) out.set(ramp, b * 768);
+    return out;
+  }
+  const face = rgbOfCss(tokens['--cell-ui-face']);
+  const low = midiOf(lowHz);
+  const hues = pitchTable(low, low + (12 * (bands - 1)) / perOctave, bands, 'smooth');
+  for (let b = 0; b < bands; b++)
+    for (let v = 0; v < 256; v++) {
+      const f = v / 255;
+      for (let c = 0; c < 3; c++) {
+        const hue = hues[b * 3 + c]!;
+        out[b * 768 + v * 3 + c] = f < 0.75 ? face[c]! + (hue - face[c]!) * (f / 0.75) ** 1.4 : hue + (255 - hue) * ((f - 0.75) / 0.25) * 0.7;
+      }
+    }
+  return out;
+}
 
 /** The readings whose afterglow is kept as traces, at most this many. */
 const TRAIL = 24;
@@ -55,10 +147,25 @@ interface LayerState {
   head?: number;
   lastSample?: number;
   out?: Float32Array;
+  spectra?: Spectra;
+  /** What the bands were made for, so they are made again only when it changes. */
+  bandsKey?: string;
+  centres?: Float64Array;
+  db?: Float64Array;
+  folded?: Float64Array;
+  hold?: Float64Array;
+  held?: Float64Array;
+  paint?: { key: string; style: unknown };
+  tones?: { key: string; table: Uint8ClampedArray };
+  image?: Img;
+  /** ms owed to a scrolled image, or since the pitch was last estimated. */
+  owed?: number;
+  pitch?: { hz: number } | undefined;
 }
 
 const isTap = (s: Source): s is Tap => typeof s === 'object' && s !== null && 'read' in s;
 const isTake = (s: Source): s is Take => typeof s === 'object' && s !== null && 'channels' in s && Array.isArray((s as Take).channels);
+const isGrid = (s: Source): s is Spectrogram => typeof s === 'object' && s !== null && 'levels' in s;
 const valueOf = (s: Source): number | undefined => (typeof s === 'function' ? s() : typeof s === 'number' ? s : undefined);
 
 /** A frame's resolved geometry: its axes placed, its box in device pixels. */
@@ -100,7 +207,9 @@ export class Renderer {
     this.look = lookOf(spec.look);
     const refused = check(spec);
     for (const [i, layer] of spec.layers.entries())
-      if (!refused.some((r) => r.layer === i) && !(DRAWN as readonly string[]).includes(layer.reading)) refused.push({ layer: i, why: `${layer.reading} is not drawn yet` });
+      if (refused.some((r) => r.layer === i)) continue;
+      else if (!(DRAWN as readonly string[]).includes(layer.reading)) refused.push({ layer: i, why: `${layer.reading} is not drawn yet` });
+      else if (layer.mark === 'image' && spec.frame.projection !== 'cartesian') refused.push({ layer: i, why: `an image is drawn on a cartesian frame only, for now (#8)` });
     this.refusals = refused;
     this.states = spec.layers.map(() => ({}));
   }
@@ -145,7 +254,7 @@ export class Renderer {
   }
 
   /** A stroke in the look's beam: three passes with a hot core where the look glows (off from the ladder's third rung). */
-  private beam(ctx: Ctx, path: () => void, colour: string, core: string, w: number, rung: number, alpha = 1): void {
+  private beam(ctx: Ctx, path: () => void, colour: unknown, core: string, w: number, rung: number, alpha = 1): void {
     // Round joins only on the newest trace: on a faded one they cost the raster and show nothing.
     const fresh = alpha === 1;
     ctx.lineCap = fresh ? 'round' : 'butt';
@@ -261,6 +370,166 @@ export class Renderer {
         this.needle(ctx, g, 'y', v, t['--cell-ui-warn'], a.dpr, 'dBFS');
         return;
       }
+      case 'spectrum': {
+        if (!isTap(source)) return;
+        const fold = layer.options?.fold12 === true;
+        const floor = Math.min(g.y.lo, g.y.hi);
+        const ys = this.bands(s, source, layer, fold ? 24 : 48, floor);
+        let n = ys.length;
+        let xs: (i: number) => number = (i) => s.centres![i]!;
+        let values = ys;
+        if (fold) {
+          // One octave, from C round to C again, so the curve closes.
+          s.folded = foldOctaves(ys, 24, s.folded?.length === 25 ? s.folded : new Float64Array(25), floor);
+          s.folded[24] = s.folded[0]!;
+          values = s.folded;
+          n = 25;
+          xs = (i) => i / 2;
+        }
+        if (layer.memory?.kind === 'hold') {
+          const { ms, fall = 99 } = layer.memory;
+          if (s.hold?.length !== n) ((s.hold = new Float64Array(n).fill(floor)), (s.held = new Float64Array(n)));
+          for (let i = 0; i < n; i++) {
+            if (values[i]! >= s.hold[i]!) ((s.hold[i] = values[i]!), (s.held![i] = 0));
+            else if ((s.held![i]! += a.dt) > ms) s.hold[i] = Math.max(values[i]!, s.hold[i]! - (fall * a.dt) / 1000);
+          }
+        }
+        const paint = layer.colour === 'pitch' ? this.pitchPaint(ctx, g, s, fold, t['--cell-ui-beam']) : t['--cell-ui-beam'];
+        const curve = (v: Float64Array, close: boolean) => {
+          ctx.beginPath();
+          for (let i = 0; i < n; i++) {
+            const [x, y] = this.pt(g, xs(i), Math.max(floor, v[i]!));
+            if (i) ctx.lineTo(x, y);
+            else ctx.moveTo(x, y);
+          }
+          if (!close) return;
+          for (let i = n - 1; i >= 0; i--) {
+            const [x, y] = this.pt(g, xs(i), floor);
+            ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+        };
+        if (layer.mark === 'area') {
+          ctx.fillStyle = paint;
+          ctx.globalAlpha = 0.5;
+          curve(values, true);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        this.beam(ctx, () => curve(values, false), paint, t['--cell-ui-beam-core'], w, a.rung);
+        if (s.hold) {
+          ctx.strokeStyle = t['--cell-ui-ink'];
+          ctx.globalAlpha = 0.7;
+          ctx.lineWidth = a.dpr;
+          curve(s.hold, false);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        return;
+      }
+      case 'pitch': {
+        if (!isTap(source)) return;
+        // Estimated at most every 100 ms and held between: a needle read at 10 Hz is as legible, and a millisecond cheaper a frame.
+        s.owed = (s.owed ?? Infinity) + a.dt;
+        if (s.owed >= PITCH_EVERY) {
+          s.owed = 0;
+          if (s.buf?.length !== 2048) s.buf = new Float32Array(2048);
+          source.read(s.buf, Number(layer.options?.channel ?? 0));
+          s.pitch = estimatePitch(s.buf, source.sampleRate, { minClarity: 0.8 });
+        }
+        const found = s.pitch;
+        if (!found || g.x.axis.unit !== 'Hz') return;
+        const f = fraction(g.x, found.hz);
+        if (f < 0 || f > 1) return;
+        this.needle(ctx, g, 'x', found.hz, t['--cell-ui-beam-core'], a.dpr);
+        return;
+      }
+      case 'spectra': {
+        if (!isTap(source)) return;
+        const rowMs = Number(layer.options?.rowMs ?? 40);
+        const rows = Math.max(2, Math.round((layer.memory?.kind === 'scroll' ? layer.memory.ms : 8000) / rowMs));
+        const floor = Array.isArray(layer.z?.range) ? layer.z.range[0] : -90;
+        const per = 24;
+        // The bands are read only when a row is due; their centres are needed for where the image lies.
+        const owed = (s.owed ?? 0) + a.dt;
+        const due = Math.floor(owed / rowMs);
+        s.owed = owed - due * rowMs;
+        const ys = due > 0 || !s.centres ? this.bands(s, source, layer, per, floor) : s.db!;
+        const bands = ys.length;
+        const tones = this.tones(s, bands, s.centres![0]!, per, layer.colour === 'ramp' ? 'ramp' : 'pitch', t);
+        let img = s.image;
+        if (!img || img.w !== bands || img.h !== rows || img.of !== tones) {
+          img = s.image = { data: new Uint8ClampedArray(bands * rows * 4), w: bands, h: rows, of: tones, coloured: 0 };
+          for (let i = 0; i < bands * rows; i++) ((img.data[i * 4] = tones[0]!), (img.data[i * 4 + 1] = tones[1]!), (img.data[i * 4 + 2] = tones[2]!), (img.data[i * 4 + 3] = 255));
+          this.upload(img);
+        }
+        if (due > 0) {
+          // A gap the image can't catch up on (a hidden tab, a stall) is marked by a row of ink, not stretched.
+          const gap = due * rowMs > CATCH_UP + rowMs;
+          const fresh = Math.min(rows, gap ? 2 : due);
+          const stride = bands * 4;
+          img.data.copyWithin(fresh * stride, 0, (rows - fresh) * stride);
+          const span = (floor === 0 ? 1 : -floor) / 255;
+          for (let b = 0; b < bands; b++) {
+            const v = Math.max(0, Math.min(255, Math.round((ys[b]! - floor) / span)));
+            const k = b * 768 + v * 3;
+            for (let r = 0; r < fresh; r++) {
+              const o = r * stride + b * 4;
+              img.data[o] = tones[k]!;
+              img.data[o + 1] = tones[k + 1]!;
+              img.data[o + 2] = tones[k + 2]!;
+            }
+          }
+          if (gap) {
+            const ink = rgbOfCss(t['--cell-ui-ink'], [128, 128, 128]);
+            for (let b = 0; b < bands; b++) img.data.set(ink, stride + b * 4);
+          }
+          this.upload(img);
+        }
+        if (!img.surface) return;
+        const half = 2 ** (0.5 / per);
+        const [x0] = this.pt(g, s.centres![0]! / half, 0);
+        const [x1] = this.pt(g, s.centres![bands - 1]! * half, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img.surface.canvas, 0, 0, img.w, img.h, x0, g.box.y, x1 - x0, g.box.h);
+        return;
+      }
+      case 'spectrogram': {
+        if (!isGrid(source) || !source.ready) return;
+        const tones = this.tones(s, source.bands, source.lowHz, source.perOctave, layer.colour === 'ramp' ? 'ramp' : 'pitch', t);
+        let img = s.image;
+        if (!img || img.of !== source.levels || s.tones?.table !== tones) {
+          img = s.image = { data: new Uint8ClampedArray(source.columns * source.bands * 4), w: source.columns, h: source.bands, of: source.levels, coloured: 0 };
+        }
+        if (img.coloured < source.ready) {
+          const { bands, levels } = source;
+          for (let c = img.coloured; c < source.ready; c++)
+            for (let b = 0; b < bands; b++) {
+              const k = b * 768 + levels[c * bands + b]! * 3;
+              const o = ((bands - 1 - b) * img.w + c) * 4; // the highest band on the top row
+              img.data[o] = tones[k]!;
+              img.data[o + 1] = tones[k + 1]!;
+              img.data[o + 2] = tones[k + 2]!;
+              img.data[o + 3] = 255;
+            }
+          this.upload(img, img.coloured, source.ready);
+          img.coloured = source.ready;
+        }
+        if (!img.surface) return;
+        // Column c is centred on sample start + c · hop, so it spans c ± ½ in columns.
+        const col = (sec: number) => (sec * source.sampleRate - source.start) / source.hop + 0.5;
+        const c0 = Math.max(0, col(g.x.lo));
+        const c1 = Math.min(source.ready, col(g.x.hi));
+        if (c1 <= c0) return;
+        const sec = (c: number) => (source.start + (c - 0.5) * source.hop) / source.sampleRate;
+        const half = 2 ** (0.5 / source.perOctave);
+        const top = source.lowHz * 2 ** ((source.bands - 1) / source.perOctave) * half;
+        const [x0, y0] = this.pt(g, sec(c0), top);
+        const [x1, y1] = this.pt(g, sec(c1), source.lowHz / half);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img.surface.canvas, c0, 0, c1 - c0, img.h, x0, y0, x1 - x0, y1 - y0);
+        return;
+      }
       case 'level': {
         if (!isTap(source)) return;
         const gainDb = valueOf(a.sources[String(layer.options?.gain ?? 'gain')]) ?? 0;
@@ -318,6 +587,75 @@ export class Renderer {
       }
     }
     return m.meters;
+  }
+
+  /** A tap's newest frame as bands of `perOctave`, in dB, into the layer's buffers (made again only when what they are for changes). */
+  private bands(s: LayerState, tap: Tap, layer: Layer, perOctave: number, floor: number): Float64Array {
+    const size = Number(layer.options?.size ?? 4096);
+    const lowHz = Number(layer.options?.lowHz ?? 27.5);
+    const highHz = Math.min(Number(layer.options?.highHz ?? 16000), tap.sampleRate / 2);
+    const key = `${size} ${lowHz} ${highHz} ${perOctave}`;
+    if (s.bandsKey !== key) {
+      s.bandsKey = key;
+      s.spectra = new Spectra(size);
+      s.buf = new Float32Array(size);
+      s.centres = bandCentres({ lowHz, highHz, perOctave });
+      s.db = new Float64Array(s.centres.length);
+    }
+    tap.read(s.buf!, Number(layer.options?.channel ?? 0));
+    return logBandsInto(s.spectra!.read(s.buf!, tap.sampleRate), s.centres!, perOctave, s.db!, floor);
+  }
+
+  /** A paint that colours along the x axis by pitch: a gradient across a cartesian frame, round a polar one. */
+  private pitchPaint(ctx: Ctx, g: Geometry, s: LayerState, fold: boolean, fallback: string): unknown {
+    const projection = this.spec.frame.projection;
+    const key = `${projection} ${g.box.w} ${g.box.h} ${g.x.lo} ${g.x.hi} ${fold}`;
+    if (s.paint?.key === key) return s.paint.style;
+    const cx = g.box.x + g.box.w / 2;
+    const cy = g.box.y + g.box.h / 2;
+    const gradient: unknown =
+      projection === 'cartesian'
+        ? ctx.createLinearGradient?.(g.box.x, 0, g.box.x + g.box.w, 0)
+        : projection === 'polar'
+          ? ctx.createConicGradient?.(-Math.PI / 2, cx, cy)
+          : undefined;
+    let style: unknown = fallback;
+    if (gradient && typeof (gradient as CanvasGradient).addColorStop === 'function') {
+      for (let k = 0; k <= 48; k++) {
+        const f = k / 48;
+        const v = valueAt(g.x, f);
+        const midi = fold ? 60 + Math.min(v, 11.999) : g.x.axis.unit === 'Hz' ? midiOf(v) : v;
+        (gradient as CanvasGradient).addColorStop(f, pitchHex(midi, fold ? 'stepped' : 'smooth'));
+      }
+      style = gradient;
+    }
+    s.paint = { key, style };
+    return style;
+  }
+
+  /** The layer's tone table, made again only when what it is for changes. */
+  private tones(s: LayerState, bands: number, lowHz: number, perOctave: number, colour: 'pitch' | 'ramp', t: Record<Token, string>): Uint8ClampedArray {
+    const key = `${bands} ${lowHz} ${perOctave} ${colour} ${t['--cell-ui-face']} ${colour === 'ramp' ? [0, 1, 2, 3, 4].map((i) => t[`--cell-ui-ramp-${i}` as Token]).join() : ''}`;
+    if (s.tones?.key !== key) s.tones = { key, table: toneTable(bands, lowHz, perOctave, colour, t) };
+    return s.tones.table;
+  }
+
+  /** An image's pixels onto its surface: all of it, or the columns `from`…`to`. */
+  private upload(img: Img, from = 0, to = img.w): void {
+    if (!img.surface) {
+      img.surface = surfaceOf(img.w, img.h);
+      if (!img.surface || typeof ImageData === 'undefined') return;
+      img.pixels = new ImageData(img.data, img.w, img.h);
+      from = 0;
+      to = img.w;
+    }
+    if (img.pixels) img.surface.ctx.putImageData(img.pixels, 0, 0, from, 0, to - from, img.h);
+  }
+
+  /** A layer's image, for a test: its pixels and size, or none. */
+  imageOf(layer: number): { data: Uint8ClampedArray; w: number; h: number } | undefined {
+    const img = this.states[layer]?.image;
+    return img && { data: img.data, w: img.w, h: img.h };
   }
 
   /** Forget held peaks and clips: a meter's click. */

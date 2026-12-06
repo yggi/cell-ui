@@ -201,6 +201,8 @@ export interface Tick {
   major: boolean;
 }
 
+const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+
 const trim = (v: number) => String(Math.round(v * 1000) / 1000);
 
 /** The ticks a placed axis shows: octaves on frequency, divisions on time, steps of dB or FS on level. */
@@ -213,6 +215,11 @@ export function ticksOf(p: Placed): Tick[] {
   if (axis.dim === 'frequency' && axis.unit === 'Hz') {
     for (let c = 16.351597831287414; c <= hi * 1.000001; c *= 2)
       if (c >= lo * 0.999999) out.push({ at: fraction(p, c), label: c >= 1000 ? `${trim(c / 1000)}k` : `${Math.round(c)}`, major: true });
+  } else if (axis.dim === 'frequency' && axis.unit === 'midi') {
+    // A note axis: every note named where an octave or two is shown, every C otherwise.
+    const each = hi - lo <= 24 ? 1 : 12;
+    for (let v = Math.ceil(lo / each - 1e-9) * each; v <= hi + 1e-9; v += each)
+      out.push({ at: fraction(p, v), label: each === 1 ? NOTE_NAMES[((v % 12) + 12) % 12]! : `C${v / 12 - 1}`, major: v % 12 === 0 });
   } else if (axis.dim === 'time') {
     const step = niceStep((hi - lo) / 10);
     for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9; k++) {

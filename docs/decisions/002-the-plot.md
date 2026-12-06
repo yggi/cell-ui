@@ -162,5 +162,7 @@ Between the rows, one choice apart: a tonal spectrum (a wrap), a spectrum with a
 
 - The presets table is the presets' test: each row builds a spec `<Plot>` accepts; the three refused cases are refused with a message.
 - Every spec round-trips through JSON unchanged.
+- Since #7 the renderer draws `spectrum` (area or line, a hold falling at 1.1 of the range a second, folded onto one octave on request), `pitch` (a needle), `spectra` (the waterfall, its image scrolled with `copyWithin`) and `spectrogram` (a take's, from the analysis worker, a finer span drawn over the whole); two rows join the table, a spectrum's wheel (`polar`) and its fold (`Tonal spectrum`).
+- A polar frame draws its graticule as rings at y's ticks and spokes at x's; an image on a polar frame (the `Wheel` preset) is refused with a message until #8.
 - A new view is first tried as a spec; a new reading, mark, memory or projection is the change, a new widget only a name for a spec used often.
 - Sources lifted: quintenzirkel `src/4-ink/` @ 5166260, jambot `packages/spectrum` and `apps/web/src/tune/` @ cd60e46, cell-studio `src/ui/ScopeView.svelte`, `SpectrumWheel.svelte`, `src/layout/spectrum.ts`, `src/layout/timeview.ts` @ c9da3f3, cells `src/engine/time/` and `src/engine/helix.ts` @ 62fee57, each named in its file when it lands.

@@ -3,7 +3,7 @@ import { PRESETS, check, refusal, type Frame, type PlotSpec } from './plot';
 
 describe('the presets table', () => {
   it('builds a spec for every row, each one accepted', () => {
-    expect(Object.keys(PRESETS)).toHaveLength(14);
+    expect(Object.keys(PRESETS)).toHaveLength(16); // decision 002's fourteen, and the spectrum's wheel and fold (#7)
     for (const [name, spec] of Object.entries(PRESETS)) expect([name, check(spec)]).toEqual([name, []]);
   });
 

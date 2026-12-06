@@ -252,25 +252,113 @@ export const levelMeterSpec = ({ channels = 1, floor = -60, holdMs = 1500, look 
   look,
 });
 
+export interface SpectrumOptions {
+  /** `polar` draws the spectrum as a wheel: frequency round, level out. */
+  coords?: 'cartesian' | 'polar';
+  mark?: 'area' | 'line';
+  /** Every octave folded onto one, each pitch class the loudest of its octaves (Cell studio's tonal spectrum). */
+  fold12?: boolean;
+  /** A peak hold that falls at 1.1 of the range a second (quintenzirkel's `spectrum.js`): true by default. */
+  hold?: boolean;
+  /** A needle at the pitch found: false by default. */
+  pitch?: boolean;
+  /** The transform's size, samples: 4096 by default. */
+  size?: number;
+  lowHz?: number;
+  highHz?: number;
+  floor?: number;
+  look?: string;
+}
+
+/** The C an octave below the piano's lowest, where a folded spectrum's bands start so each lies on a pitch class. */
+const C1 = 32.70319566257483;
+
+export const spectrumSpec = ({
+  coords = 'cartesian',
+  mark = 'area',
+  fold12 = false,
+  hold = true,
+  pitch = false,
+  size = 4096,
+  lowHz = 27.5,
+  highHz = 16000,
+  floor = -90,
+  look = 'amber',
+}: SpectrumOptions = {}): PlotSpec => ({
+  frame: {
+    x: fold12 ? { dim: 'frequency', unit: 'midi', range: [0, 12], ticks: 'notes' } : { ...hz, range: [lowHz, highHz] },
+    y: dbfs(floor),
+    projection: coords,
+  },
+  layers: [
+    {
+      source: 'tap',
+      reading: 'spectrum',
+      options: { size, fold12, ...(fold12 ? { lowHz: C1, highHz: C1 * 2 ** 8 } : { lowHz, highHz }) },
+      mark,
+      ...(hold ? { memory: { kind: 'hold', ms: 500, fall: 1.1 * -floor } as const } : {}),
+      colour: 'pitch',
+    },
+    ...(pitch && !fold12 ? [{ source: 'tap', reading: 'pitch', mark: 'needle' } as const] : []),
+  ],
+  look,
+});
+
+export interface WaterfallOptions {
+  /** How much history the image holds, s: 8 by default. */
+  seconds?: number;
+  /** A row every this many ms: 40 by default. */
+  rowMs?: number;
+  size?: number;
+  lowHz?: number;
+  highHz?: number;
+  floor?: number;
+  colour?: 'pitch' | 'ramp';
+  look?: string;
+}
+
+export const waterfallSpec = ({
+  seconds = 8,
+  rowMs = 40,
+  size = 4096,
+  lowHz = 27.5,
+  highHz = 16000,
+  floor = -90,
+  colour = 'pitch',
+  look = 'flat',
+}: WaterfallOptions = {}): PlotSpec => ({
+  frame: cart({ ...hz, range: [lowHz, highHz] }, time([-seconds, 0])),
+  layers: [{ source: 'tap', reading: 'spectra', options: { size, rowMs, lowHz, highHz }, mark: 'image', memory: { kind: 'scroll', ms: seconds * 1000 }, z: dbfs(floor), colour }],
+  look,
+});
+
+export interface SpectrographOptions {
+  /** The view, in seconds of the take. */
+  view: [number, number];
+  lowHz?: number;
+  highHz?: number;
+  floor?: number;
+  colour?: 'pitch' | 'ramp';
+  look?: string;
+}
+
+/** A take's spectrogram: the whole take's (`grid`), and over it a finer one of the span in view (`detail`) once computed. */
+export const spectrographSpec = ({ view, lowHz = 20, highHz = 20000, floor = -90, colour = 'pitch', look = 'flat' }: SpectrographOptions): PlotSpec => ({
+  frame: cart(time(view), { ...hz, range: [lowHz, highHz] }),
+  layers: (['grid', 'detail'] as const).map((source) => ({ source, reading: 'spectrogram', mark: 'image', z: dbfs(floor), colour })),
+  look,
+});
+
 /** Decision 002's presets table, row by row, as specs: each one `check` accepts (`plot.test.ts`). */
 export const PRESETS: Record<string, PlotSpec> = {
   Scope: scopeSpec(),
   Waveform: waveformSpec({ view: [0, 10] }),
   LevelMeter: levelMeterSpec({ channels: 2 }),
-  Spectrum: {
-    frame: cart(hz, dbfs(-90)),
-    layers: [
-      { source: 'tap', reading: 'spectrum', mark: 'area', memory: { kind: 'hold', ms: 500, fall: 12 }, colour: 'pitch' },
-      { source: 'tap', reading: 'pitch', mark: 'needle' },
-    ],
-    look: 'amber',
-  },
-  Waterfall: {
-    frame: cart(hz, time()),
-    layers: [{ source: 'tap', reading: 'spectra', mark: 'image', memory: { kind: 'scroll', ms: 8000 }, z: dbfs(-90), colour: 'pitch' }],
-    look: 'flat',
-  },
-  Spectrograph: { frame: cart(time(), hz), layers: [{ source: 'take', reading: 'spectrogram', mark: 'image', z: dbfs(-90), colour: 'pitch' }], look: 'flat' },
+  Spectrum: spectrumSpec({ pitch: true }),
+  'Spectrum wheel': spectrumSpec({ coords: 'polar', mark: 'line' }),
+  'Tonal spectrum': spectrumSpec({ fold12: true }),
+  Waterfall: waterfallSpec(),
+  Spectrograph: spectrographSpec({ view: [0, 10] }),
   Scalogram: { frame: cart(time(), hz), layers: [{ source: 'take', reading: 'cwt', mark: 'image', z: dbfs(-90), colour: 'pitch' }], look: 'flat' },
   Lissajous: { frame: cart(fs, fs), layers: [{ source: 'tap', reading: 'xy', mark: 'line', memory: { kind: 'decay', tau: 700 } }], look: 'amber' },
   Harmonograph: { frame: cart(fs, fs), layers: [{ source: 'forks', reading: 'forks', mark: 'line', memory: { kind: 'decay', tau: 700 } }], look: 'amber' },

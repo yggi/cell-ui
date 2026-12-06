@@ -25,6 +25,9 @@ export {
   READINGS,
   check,
   levelMeterSpec,
+  spectrographSpec,
+  spectrumSpec,
+  waterfallSpec,
   refusal,
   scopeSpec,
   waveformSpec,
@@ -37,6 +40,9 @@ export {
   type ReadingKind,
   type ScopeOptions,
   type Shape,
+  type SpectrographOptions,
+  type SpectrumOptions,
+  type WaterfallOptions,
   type WaveformOptions,
 } from './plot';
 export { LogAxis, bandCentres, logBands, logBandsInto, type BandOptions } from './bands';
@@ -48,3 +54,4 @@ export { estimateAdaptive, estimatePitch, frameFor, mpm, yin, type Adaptive, typ
 export { MAGMA, oklab, rampTable, rgbOf, srgb } from './ramp';
 export { harmonic, noise, sine, sum, sweep, uniform, type SineOptions } from './signals';
 export { triggerAt, type TriggerOptions } from './trigger';
+export { SpectrogramJob, foldOctaves, levelByte, spectrogramOf, spectrogramShape, type Spectrogram, type SpectrogramOptions, type SpectrogramShape } from './spectrogram';
