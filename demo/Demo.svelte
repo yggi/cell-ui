@@ -11,6 +11,7 @@
   import type { Geometry } from '../src/web/render';
   import type { Clip, TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
+  import KeysDemo from './KeysDemo.svelte';
 
   const RATE = 48000;
   // A struck tone every 1.6 s, decaying, over a little noise: something for the trigger to catch.
@@ -394,6 +395,8 @@
     </div>
     <p>Drag an edge or a marker, or focus one: the arrows move it 1 % of the view, Shift 10 %, Home and End to its bounds, Delete removes a marker.</p>
   </section>
+
+  <KeysDemo />
 </main>
 
 <style>

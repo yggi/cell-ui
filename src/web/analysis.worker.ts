@@ -3,6 +3,7 @@
 // widget no longer wants is cancelled by its client, so the newest one is the one computed.
 
 import { gridJob } from '../dsp/cwt';
+import { lookPitch } from '../dsp/tuning';
 import type { FromAnalysis, ToAnalysis } from './worker';
 
 const scope = self as unknown as { postMessage(m: FromAnalysis, transfer?: Transferable[]): void; onmessage: ((e: MessageEvent<ToAnalysis>) => void) | null };
@@ -67,5 +68,11 @@ scope.onmessage = ({ data: m }) => {
     case 'cancel':
       jobs.delete(m.req);
       return;
+    case 'pitch': {
+      // between a grid job's steps, so a look waits at most one step
+      const p = lookPitch(m.data, m.rate);
+      scope.postMessage({ type: 'pitch', req: m.req, hz: p?.hz ?? 0, clarity: p?.clarity ?? 0 });
+      return;
+    }
   }
 };

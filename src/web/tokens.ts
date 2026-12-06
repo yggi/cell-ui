@@ -91,3 +91,17 @@ export const LOOKS: Record<string, Look> = {
 export function lookOf(name: string): Look {
   return LOOKS[name] ?? LOOKS.flat!;
 }
+
+/**
+ * The tokens only the keys read (yggi/cell-ui#10), with their defaults: no look's, as keys are drawn by the DOM and
+ * not on a Plot's face. An app maps them as it maps any other; the default is used where it doesn't.
+ */
+export const KEY_TOKENS = {
+  '--cell-ui-key-white': '#f3f1ec',
+  '--cell-ui-key-black': '#1d1d21',
+  /** Text and dots on a key lit in its pitch's colour. */
+  '--cell-ui-key-ink': '#111114',
+  /** The ring round a key held from these keys, beside one lit from elsewhere. */
+  '--cell-ui-key-held': '#2bb3a3',
+  '--cell-ui-focus': '#4c8dff',
+} as const;
