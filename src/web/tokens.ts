@@ -19,7 +19,13 @@ export const TOKENS = [
   '--cell-ui-ramp-2',
   '--cell-ui-ramp-3',
   '--cell-ui-ramp-4',
+  '--cell-ui-shade',
+  '--cell-ui-handle',
+  '--cell-ui-marker',
 ] as const;
+
+/** The tokens only an edit layer's elements read (decision 005): `Plot` gives them the look's values as defaults. */
+export const EDIT_TOKENS = ['--cell-ui-shade', '--cell-ui-handle', '--cell-ui-marker'] as const satisfies readonly Token[];
 
 export type Token = (typeof TOKENS)[number];
 
@@ -49,6 +55,9 @@ const dark = (beam: string, core: string, afterglow: string, decay: string) => (
   '--cell-ui-hot': '#ff5a4a',
   '--cell-ui-warn': '#ffb224',
   ...MAGMA,
+  '--cell-ui-shade': 'rgba(10, 11, 13, 0.72)',
+  '--cell-ui-handle': beam,
+  '--cell-ui-marker': '#5ec8e6',
 });
 
 /**
@@ -70,6 +79,8 @@ export const LOOKS: Record<string, Look> = {
       '--cell-ui-ink': 'rgba(27, 35, 48, 0.7)',
       '--cell-ui-hot': '#c62a1c',
       '--cell-ui-warn': '#b56b00',
+      '--cell-ui-shade': 'rgba(246, 243, 234, 0.72)',
+      '--cell-ui-marker': '#1f6fb2',
     },
   },
 };

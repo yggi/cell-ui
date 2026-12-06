@@ -140,7 +140,7 @@ Between the rows, one choice apart: a tonal spectrum (a wrap), a spectrum with a
 
 ### Settled for now
 
-- **The piano roll is a viewer**: a layer of events, not editable; an editor later shares its frame and its drawing.
+- **The piano roll is a viewer**: a layer of events, not editable; an editor is a layer over its `overlay` (decision 005).
 - **The harmonograph's forks run on the main thread**, as Quintenzirkel's do, with their cost measured on the demo (#8); moving them off it is #20.
 
 ## Refused, as the test of the refusal

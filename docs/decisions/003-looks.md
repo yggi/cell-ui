@@ -47,15 +47,16 @@ The family's projects colour pitch the same way because the hub holds the rule, 
 
 **Tokens**, dark defaults, an app mapping its own (cell-universe: `--cell-ui-beam: var(--accent)`):
 
-| Token                                               | Is                                                 |
-| --------------------------------------------------- | -------------------------------------------------- |
-| `--cell-ui-face`, `--cell-ui-grid`, `--cell-ui-ink` | the screen, its graticule, its labels              |
-| `--cell-ui-beam`, `--cell-ui-beam-core`             | the trace and its hot core                         |
-| `--cell-ui-afterglow`, `--cell-ui-decay`            | the remembered trace's colour and τ's default (ms) |
-| `--cell-ui-bloom`                                   | the CSS bloom's radius (px)                        |
-| `--cell-ui-glass`, `--cell-ui-lamp`                 | the glass's sheen and where its light comes from   |
-| `--cell-ui-hot`, `--cell-ui-warn`                   | clipping and over a trigger                        |
-| `--cell-ui-ramp-0` … `--cell-ui-ramp-4`             | an image's ramp, interpolated in OKLab             |
+| Token                                                     | Is                                                             |
+| --------------------------------------------------------- | -------------------------------------------------------------- |
+| `--cell-ui-face`, `--cell-ui-grid`, `--cell-ui-ink`       | the screen, its graticule, its labels                          |
+| `--cell-ui-beam`, `--cell-ui-beam-core`                   | the trace and its hot core                                     |
+| `--cell-ui-afterglow`, `--cell-ui-decay`                  | the remembered trace's colour and τ's default (ms)             |
+| `--cell-ui-bloom`                                         | the CSS bloom's radius (px)                                    |
+| `--cell-ui-glass`, `--cell-ui-lamp`                       | the glass's sheen and where its light comes from               |
+| `--cell-ui-hot`, `--cell-ui-warn`                         | clipping and over a trigger                                    |
+| `--cell-ui-ramp-0` … `--cell-ui-ramp-4`                   | an image's ramp, interpolated in OKLab                         |
+| `--cell-ui-shade`, `--cell-ui-handle`, `--cell-ui-marker` | an edit layer's shading, its edges, its markers (decision 005) |
 
 **Looks**, named:
 
