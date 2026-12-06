@@ -6,7 +6,8 @@
   import { harmonic, noise, sum } from '../src/dsp/signals';
   import { onFrames } from '../src/web/frames';
   import { micTap, type Mic, type Tap } from '../src/web/tap';
-  import { LevelMeter, Markers, Ramps, Region, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
+  import { forkAbove, qOf } from '../src/dsp/forks';
+  import { Harmonograph, LevelMeter, Lissajous, Markers, Ramps, Region, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
   import type { Geometry } from '../src/web/render';
   import type { TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
@@ -102,6 +103,55 @@
   let editReady = $state(false);
   const seconds = (v: number) => `${v.toFixed(3)} s`;
 
+  // The figures (yggi/cell-ui#8): two notes struck every 2 s, tempered as a keyboard plays them, written once a choice
+  // as a 4 s loop, so the forks hear an interval and the Lissajous sees one note on each side.
+  const FX = 261.63;
+  let interval = $state<[number, number, number]>([3, 2, 7]);
+  let cents = $state(0);
+  let resonance = $state(52);
+  let figureGain = $state(1);
+  let levelled = $state(false);
+  let figureTau = $state(700);
+  let figureLook = $state('amber');
+  let bloom = $state<'auto' | 'stroke' | 'css' | 'none'>('auto');
+  let mode = $state<'forks' | 'xy'>('forks');
+  let silent = $state(false);
+  const FIG_LOOP = 4 * RATE;
+  function loopTap(channels: Float32Array[]): Tap {
+    const t0 = performance.now();
+    return {
+      sampleRate: RATE,
+      channels: channels.length,
+      read(out, channel = 0) {
+        const data = channels[channel] ?? channels[0]!;
+        const end = Math.round(((performance.now() - t0) / 1000) * RATE);
+        for (let i = 0, k = (((end - out.length) % FIG_LOOP) + FIG_LOOP) % FIG_LOOP; i < out.length; i++, k = k + 1 === FIG_LOOP ? 0 : k + 1) out[i] = data[k]!;
+      },
+    };
+  }
+  const figureTaps = $derived.by(() => {
+    const fy = FX * 2 ** (interval[2] / 12);
+    const a = new Float32Array(FIG_LOOP);
+    const b = new Float32Array(FIG_LOOP);
+    const sum = new Float32Array(FIG_LOOP);
+    if (!silent)
+      for (let i = 0; i < FIG_LOOP; i++) {
+        const t = i / RATE;
+        const env = Math.exp(-(t % 2) / 1.2) * Math.min(1, (t % 2) / 0.01);
+        a[i] = 0.4 * env * Math.sin(2 * Math.PI * FX * t);
+        b[i] = 0.4 * env * Math.sin(2 * Math.PI * fy * t);
+        sum[i] = 0.5 * (a[i]! + b[i]!);
+      }
+    return { forks: loopTap([sum]), pair: loopTap([a, b]) };
+  });
+  let figureCost = $state({ harmonograph: 0, lissajous: 0 });
+  const figureCosts = { harmonograph: 0, lissajous: 0 };
+  // Each frame's time is also kept for the bench (tools/figures/bench.mjs) while it asks: `window.cellUiFrames`.
+  const emaFigure = (k: keyof typeof figureCosts) => (v: number) => {
+    figureCosts[k] += (v - figureCosts[k]) * 0.1;
+    (window as { cellUiFrames?: Record<string, number[]> }).cellUiFrames?.[k]?.push(v);
+  };
+
   async function useMic() {
     try {
       mic = await micTap(undefined, 1);
@@ -127,7 +177,7 @@
       },
       () => 33,
     );
-    const show = setInterval(() => ((cost = { ...costs }), (draws = { ...drawn })), 100);
+    const show = setInterval(() => ((cost = { ...costs }), (draws = { ...drawn }), (figureCost = { ...figureCosts })), 100);
     return () => (stop(), clearInterval(show), mic?.stop());
   });
 </script>
@@ -207,6 +257,56 @@
         {cost.wave.toFixed(2)} ms a waveform draw, {cost.spectrograph.toFixed(2)} ms a spectrograph draw{spectrographMs ? `; ready in ${Math.round(spectrographMs)} ms` : ''}
       </span>
     </div>
+  </section>
+
+  <section>
+    <h2>Harmonograph and Lissajous</h2>
+    <div class="row top">
+      <div class="screen figure" data-shot="harmonograph" data-cost={figureCost.harmonograph.toFixed(3)}>
+        <Harmonograph
+          tap={mic?.tap ?? figureTaps.forks}
+          fx={FX}
+          ratio={[interval[0], interval[1]]}
+          {cents}
+          q={qOf(resonance)}
+          gain={figureGain}
+          level={levelled}
+          tau={figureTau}
+          {mode}
+          look={figureLook}
+          {bloom}
+          onframe={emaFigure('harmonograph')}
+        />
+      </div>
+      <div class="screen figure" data-shot="lissajous">
+        <Lissajous tap={figureTaps.pair} tau={figureTau} look={figureLook} {bloom} onframe={emaFigure('lissajous')} />
+      </div>
+    </div>
+    <div class="row">
+      <label>
+        Interval <select bind:value={interval}>
+          <option value={[2, 1, 12]}>octave 2:1</option><option value={[3, 2, 7]}>fifth 3:2</option><option value={[5, 4, 4]}>major third 5:4</option><option value={[9, 8, 2]}>
+            whole step 9:8
+          </option>
+        </select>
+      </label>
+      <label>Y fork off just <input type="range" min="-30" max="30" step="0.5" bind:value={cents} /> {cents} cents</label>
+      <label>Resonance <input type="range" min="0" max="100" bind:value={resonance} /> Q {Math.round(qOf(resonance))}</label>
+      <label>Size <input type="range" min="0.2" max="4" step="0.1" bind:value={figureGain} /> ×{figureGain}</label>
+      <label><input type="checkbox" bind:checked={levelled} /> Level</label>
+      <label><input type="checkbox" bind:checked={silent} /> Silence: the ember alone</label>
+    </div>
+    <div class="row">
+      <label>Look <select bind:value={figureLook}><option>amber</option><option>phosphor</option><option>p7</option><option>flat</option><option>ink</option></select></label>
+      <label>Bloom <select bind:value={bloom}><option>auto</option><option>stroke</option><option>css</option><option>none</option></select></label>
+      <label>Afterglow τ <input type="range" min="50" max="3000" step="50" bind:value={figureTau} /> {figureTau} ms</label>
+      <label>Mode <select bind:value={mode}><option value="forks">forks</option><option value="xy">xy: the tap's left and right</option></select></label>
+      <span class="cost">{figureCost.harmonograph.toFixed(2)} ms a harmonograph frame, {figureCost.lissajous.toFixed(2)} ms a Lissajous frame</span>
+    </div>
+    <p>
+      The forks hear the chord: tuned to its two notes ({FX} Hz and {forkAbove(FX, [interval[0], interval[1]], cents).toFixed(2)} Hz), they draw its ratio, and the tempered interval
+      turns it.
+    </p>
   </section>
 
   {#snippet edit(g: Geometry)}
@@ -304,6 +404,12 @@
   }
   .waterfall {
     height: 260px;
+  }
+  .figure {
+    width: 400px;
+    height: 400px;
+    max-width: 100%;
+    padding: 0;
   }
   .controls {
     display: grid;

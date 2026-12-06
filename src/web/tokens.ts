@@ -36,6 +36,8 @@ export interface Look {
   glow: boolean;
   /** The glass and its lamp over the screen. */
   glass: boolean;
+  /** A two-component phosphor's flash, its τ in ms (`p7`): a figure keeps a second memory, fading this fast. */
+  flash?: number;
   tokens: Record<Token, string>;
 }
 
@@ -61,13 +63,14 @@ const dark = (beam: string, core: string, afterglow: string, decay: string) => (
 });
 
 /**
- * The looks, by name. `p7`, the two-component phosphor, lands only if its second buffer fits the budget
- * (decision 003); the dwell-bucketed beam lands with the harmonograph (#8).
+ * The looks, by name (decision 003); `p7` keeps a figure's flash in a second memory, measured inside the budget (#8).
  */
 export const LOOKS: Record<string, Look> = {
   flat: { blend: 'screen', glow: false, glass: false, tokens: dark('#e6e2d6', '#ffffff', '#8a857a', '250') },
   amber: { blend: 'screen', glow: true, glass: true, tokens: dark('#ffb224', '#fff2d6', '#a8650a', '700') },
   phosphor: { blend: 'screen', glow: true, glass: true, tokens: dark('#3dff8a', '#e8fff0', '#1f9c52', '900') },
+  // A radar's P7: a blue-white flash fading in 60 ms over a yellow-green tail that holds for seconds.
+  p7: { blend: 'screen', glow: true, glass: true, flash: 60, tokens: dark('#b8d4ff', '#ffffff', '#b6e85a', '1600') },
   ink: {
     blend: 'multiply',
     glow: false,

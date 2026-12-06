@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fraction } from '../dsp/axis';
-import { PRESETS, levelMeterSpec, scopeSpec, spectrographSpec, spectrumSpec, waterfallSpec, waveformSpec } from '../dsp/plot';
+import { PRESETS, harmonographSpec, levelMeterSpec, lissajousSpec, scopeSpec, spectrographSpec, spectrumSpec, waterfallSpec, waveformSpec } from '../dsp/plot';
 import { spectrogramOf } from '../dsp/spectrogram';
 import { noise } from '../dsp/signals';
 import { Renderer, rgbOfCss, toneTable, type Ctx, type DrawArgs } from './render';
@@ -266,5 +266,48 @@ describe('the frequency views', () => {
     const full = [...tones.subarray(255 * 3, 256 * 3)];
     expect(full[0]).toBeGreaterThan(full[1]!); // C is red
     expect(Math.min(...full)).toBeGreaterThan(150); // and pale at full scale
+  });
+
+  it('draws a figure fresh in at most 8 dwell buckets, three passes each where the look glows, and one each without', () => {
+    let now = 1;
+    const tap = functionTap(
+      48000,
+      2,
+      (t, ch) => 0.5 * Math.sin(2 * Math.PI * (ch ? 392 : 261.63) * t),
+      () => now,
+    );
+    for (const [spec, bloom, passes] of [
+      [harmonographSpec({ fx: 261.63, fy: 392 }), 'stroke', 3],
+      [lissajousSpec(), 'stroke', 3],
+      [lissajousSpec(), 'css', 1],
+    ] as const) {
+      const r = new Renderer(spec);
+      expect(r.refusals).toEqual([]);
+      let strokes = 0;
+      for (let f = 0; f < 10; f++) {
+        now += 1 / 60;
+        const { ctx, calls } = recorder();
+        r.draw(ctx, args({ width: 400, height: 400, sources: { tap }, bloom }));
+        strokes = calls.filter((c) => c.op === 'stroke').length;
+        expect(strokes).toBeLessThanOrEqual(8 * passes);
+        expect(strokes % passes).toBe(0);
+      }
+      expect(strokes).toBeGreaterThan(0);
+    }
+  });
+
+  it('starts a figure over after a gap past the catch-up, joining nothing across it', () => {
+    let now = 1;
+    const tap = functionTap(
+      48000,
+      1,
+      (t) => 0.5 * Math.sin(2 * Math.PI * 261.63 * t),
+      () => now,
+    );
+    const r = new Renderer(harmonographSpec({ fx: 261.63, fy: 392 }));
+    for (let f = 0; f < 5; f++) ((now += 1 / 60), r.draw(recorder().ctx, args({ width: 400, height: 400, sources: { tap } })));
+    now += 0.5;
+    r.draw(recorder().ctx, args({ width: 400, height: 400, sources: { tap }, dt: 500 }));
+    expect(r.forksOf(0)?.restarted).toBe(true);
   });
 });

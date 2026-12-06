@@ -24,7 +24,9 @@ export {
   PRESETS,
   READINGS,
   check,
+  harmonographSpec,
   levelMeterSpec,
+  lissajousSpec,
   spectrographSpec,
   spectrumSpec,
   waterfallSpec,
@@ -32,8 +34,10 @@ export {
   scopeSpec,
   waveformSpec,
   type Frame,
+  type HarmonographOptions,
   type Layer,
   type LevelMeterOptions,
+  type LissajousOptions,
   type Mark,
   type Memory,
   type PlotSpec,
@@ -56,3 +60,5 @@ export { harmonic, noise, sine, sum, sweep, uniform, type SineOptions } from './
 export { triggerAt, type TriggerOptions } from './trigger';
 export { SpectrogramJob, foldOctaves, levelByte, spectrogramOf, spectrogramShape, type Spectrogram, type SpectrogramOptions, type SpectrogramShape } from './spectrogram';
 export { STEP, edgeMoved, keyStep, markerMoved, markerPlaced, markerRemoved, pixelOf, stepped, valueAtPixel } from './edit';
+export { FORKS_CATCH_UP, FRAME, Forks, QUIET, drift, forkAbove, justRatio, qOf, type ForkOptions, type JustRatio } from './forks';
+export { CUT, FULL, MEMORY_SIDE, Phosphor, phosphorTable } from './phosphor';
