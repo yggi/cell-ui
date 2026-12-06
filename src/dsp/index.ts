@@ -32,6 +32,8 @@ export {
   waterfallSpec,
   refusal,
   scopeSpec,
+  rollSpec,
+  tunerSpec,
   waveformSpec,
   type Frame,
   type HarmonographOptions,
@@ -42,6 +44,7 @@ export {
   type Memory,
   type PlotSpec,
   type ReadingKind,
+  type RollOptions,
   type ScopeOptions,
   type Shape,
   type SpectrographOptions,
@@ -63,3 +66,5 @@ export { SpectrogramJob, foldOctaves, levelByte, spectrogramOf, spectrogramShape
 export { STEP, edgeMoved, keyStep, markerMoved, markerPlaced, markerRemoved, pixelOf, stepped, valueAtPixel } from './edit';
 export { FORKS_CATCH_UP, FRAME, Forks, QUIET, drift, forkAbove, justRatio, qOf, type ForkOptions, type JustRatio } from './forks';
 export { CUT, FULL, MEMORY_SIDE, Phosphor, phosphorTable } from './phosphor';
+export * from './notes';
+export * from './tuning';

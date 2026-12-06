@@ -13,6 +13,7 @@ import { check, type Layer, type PlotSpec } from '../dsp/plot';
 import { rampTable, rgbOf } from '../dsp/ramp';
 import { Forks, type ForkOptions } from '../dsp/forks';
 import { MEMORY_SIDE, Phosphor, phosphorTable } from '../dsp/phosphor';
+import { eachVisible, type NoteIndex } from '../dsp/notes';
 import { foldOctaves, type Spectrogram } from '../dsp/spectrogram';
 import { triggerAt } from '../dsp/trigger';
 import type { Tap } from './tap';
@@ -37,7 +38,7 @@ export interface TakePeaks {
 }
 
 /** What `<Plot sources={…}>` maps a layer's `source` to. */
-export type Source = Tap | Take | Spectrogram | number | (() => number) | undefined;
+export type Source = Tap | Take | Spectrogram | NoteIndex | number | (() => number) | undefined;
 
 /** The part of a 2D context the renderer uses: a canvas's, an OffscreenCanvas's, or a test's recorder. */
 export type Ctx = Pick<
@@ -70,7 +71,7 @@ export type Ctx = Pick<
 };
 
 /** Which readings this renderer draws; the rest of decision 002's table lands with #8 and #9. */
-export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'cwt', 'xy', 'forks'] as const;
+export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'cwt', 'xy', 'forks', 'events', 'cents'] as const;
 
 /** Where a level meter's bars turn hot, dBFS: 3 dB under full scale. */
 export const HOT_DB = -3;
@@ -178,6 +179,8 @@ interface LayerState {
   /** ms owed to a scrolled image, or since the pitch was last estimated. */
   owed?: number;
   pitch?: { hz: number } | undefined;
+  /** A roll's colour for each MIDI note, made once. */
+  colours?: string[];
   /** A figure's: the forks, its memory (and p7's flash), its points this frame, where its beam was last. */
   forks?: Forks;
   figure?: Figure;
@@ -210,6 +213,7 @@ const DWELL_LIGHT = 1500;
 const isTap = (s: Source): s is Tap => typeof s === 'object' && s !== null && 'read' in s;
 const isTake = (s: Source): s is Take => typeof s === 'object' && s !== null && 'channels' in s && Array.isArray((s as Take).channels);
 const isGrid = (s: Source): s is Spectrogram => typeof s === 'object' && s !== null && 'levels' in s;
+const isNotes = (s: Source): s is NoteIndex => typeof s === 'object' && s !== null && 'order' in s && 'starts' in s;
 const valueOf = (s: Source): number | undefined => (typeof s === 'function' ? s() : typeof s === 'number' ? s : undefined);
 
 /** A frame's resolved geometry: its axes placed, its box in device pixels. */
@@ -414,6 +418,21 @@ export class Renderer {
         this.needle(ctx, g, 'x', v, t['--cell-ui-beam-core'], a.dpr);
         return;
       }
+      case 'cents': {
+        // The band in tune shaded about 0, then the needle: the beam's core in it, the warning colour outside.
+        const band = Number(layer.options?.band ?? 3);
+        const [x0, y0] = this.pt(g, -band, g.y.hi);
+        const [x1, y1] = this.pt(g, band, g.y.lo);
+        ctx.fillStyle = t['--cell-ui-grid'];
+        ctx.globalAlpha = 0.5;
+        ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+        ctx.globalAlpha = 1;
+        const v = valueOf(source);
+        if (v === undefined) return;
+        const at = Math.max(g.x.lo, Math.min(g.x.hi, v));
+        this.needle(ctx, g, 'x', at, Math.abs(v) <= band ? t['--cell-ui-beam-core'] : t['--cell-ui-warn'], a.dpr);
+        return;
+      }
       case 'threshold': {
         const v = valueOf(source);
         if (v === undefined) return;
@@ -492,6 +511,59 @@ export class Renderer {
         const f = fraction(g.x, found.hz);
         if (f < 0 || f > 1) return;
         this.needle(ctx, g, 'x', found.hz, t['--cell-ui-beam-core'], a.dpr);
+        return;
+      }
+      case 'events': {
+        if (!isNotes(source)) return;
+        const lo = Math.min(g.y.lo, g.y.hi);
+        const hi = Math.max(g.y.lo, g.y.hi);
+        // the black keys' rows shaded, so a pitch is read across the roll (a semitone a row, on a midi axis)
+        if (layer.options?.rows !== false && g.linear && g.y.axis.unit === 'midi') {
+          ctx.fillStyle = t['--cell-ui-grid'];
+          ctx.globalAlpha = 0.35;
+          for (let p = Math.ceil(lo - 0.5); p <= Math.floor(hi + 0.5); p++) {
+            if (![1, 3, 6, 8, 10].includes(((p % 12) + 12) % 12)) continue;
+            const [, y0] = this.pt(g, g.x.lo, p + 0.5);
+            const [, y1] = this.pt(g, g.x.lo, p - 0.5);
+            ctx.fillRect(g.box.x, y0, g.box.w, y1 - y0);
+          }
+          ctx.globalAlpha = 1;
+        }
+        const colours = (s.colours ??= Array.from({ length: 128 }, (_, p) => pitchHex(p)));
+        const byPitch = layer.colour === 'pitch';
+        const gap = a.dpr;
+        const dots = layer.mark === 'dots';
+        if (!byPitch) ctx.fillStyle = t['--cell-ui-beam'];
+        eachVisible(source, g.x.lo, g.x.hi, lo - 0.5, hi + 0.5, (_i, n) => {
+          if (byPitch) ctx.fillStyle = colours[Math.max(0, Math.min(127, Math.round(n.pitch)))]!;
+          ctx.globalAlpha = 0.35 + 0.65 * (n.velocity ?? 1);
+          if (dots) {
+            const [x, y] = this.pt(g, n.start, n.pitch);
+            ctx.fillRect(x - 2 * a.dpr, y - 2 * a.dpr, 4 * a.dpr, 4 * a.dpr);
+          } else if (g.linear) {
+            const [x0, y0] = this.pt(g, Math.max(n.start, g.x.lo), n.pitch + 0.5);
+            const [x1, y1] = this.pt(g, Math.min(n.end, g.x.hi), n.pitch - 0.5);
+            ctx.fillRect(x0, y0 + gap / 2, Math.max(a.dpr, x1 - x0 - gap), Math.max(a.dpr, y1 - y0 - gap));
+          } else {
+            // a projection that bends: the note's four corners joined, its long sides in steps so they follow the frame
+            const t0 = Math.max(n.start, g.x.lo);
+            const t1 = Math.min(n.end, g.x.hi);
+            const steps = 6;
+            ctx.beginPath();
+            for (let k = 0; k <= steps; k++) {
+              const [x, y] = this.pt(g, t0 + ((t1 - t0) * k) / steps, n.pitch + 0.45);
+              if (k) ctx.lineTo(x, y);
+              else ctx.moveTo(x, y);
+            }
+            for (let k = steps; k >= 0; k--) {
+              const [x, y] = this.pt(g, t0 + ((t1 - t0) * k) / steps, n.pitch - 0.45);
+              ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+        ctx.globalAlpha = 1;
         return;
       }
       case 'xy':

@@ -126,7 +126,7 @@ export const READINGS: Record<string, ReadingKind> = {
     takes: 'take',
   },
   pitch: { shape: 'curve', yields: [{ dim: 'frequency', unit: 'Hz' }], marks: ['needle'], takes: 'tap' },
-  cents: { shape: 'curve', yields: [{ dim: 'interval', unit: 'cents' }], marks: ['needle'], takes: 'tap' },
+  cents: { shape: 'curve', yields: [{ dim: 'interval', unit: 'cents' }], marks: ['needle'], takes: 'value' },
   chroma: {
     shape: 'curve',
     yields: [
@@ -392,6 +392,56 @@ export const harmonographSpec = ({ fx, fy, q = 121, gain = 1, level = false, emb
 });
 
 /** Decision 002's presets table, row by row, as specs: each one `check` accepts (`plot.test.ts`). */
+export interface RollOptions {
+  /** The time shown, s. */
+  view: [number, number];
+  /** The lowest and highest note shown, MIDI: a row each. */
+  pitches?: [number, number];
+  playhead?: boolean;
+  /** By pitch (the hub's colour), or the look's beam. */
+  colour?: 'pitch' | 'beam';
+  /** The black keys' rows shaded. */
+  rows?: boolean;
+  /** `rects` a note's length; `dots` its onset. */
+  mark?: 'rects' | 'dots';
+  look?: string;
+  projection?: 'cartesian' | 'polar' | 'spiral';
+}
+
+/**
+ * A piano roll (yggi/cell-ui#11): events over time and pitch, a row a semitone, velocity on z as brightness; a pure
+ * viewer, its edits the app's layers over it (decisions 002 and 005). A midi axis is a log Hz axis, so a roll lies on
+ * the same pitch axis as a spectrograph's.
+ */
+export const rollSpec = ({
+  view,
+  pitches = [21, 108],
+  playhead = true,
+  colour = 'pitch',
+  rows = true,
+  mark = 'rects',
+  look = 'flat',
+  projection = 'cartesian',
+}: RollOptions): PlotSpec => ({
+  frame: { x: time(view), y: { dim: 'frequency', unit: 'midi', range: [pitches[0] - 0.5, pitches[1] + 0.5], ticks: 'notes' }, projection },
+  layers: [
+    { source: 'notes', reading: 'events', mark, z: { dim: 'level', unit: 'FS', range: [0, 1] }, colour, options: { rows } },
+    ...(playhead ? [{ source: 'playhead', reading: 'playhead', mark: 'needle' } as const] : []),
+  ],
+  look,
+});
+
+/**
+ * A tuner (yggi/cell-ui#12): how far a held pitch is from its note, a needle on a cents axis, the band counted in
+ * tune shaded about 0. The pitch is read off the page in the analysis worker and held there by the widget (`Tuner`),
+ * so the reading here is a value: the cents, or nothing when no pitch is held.
+ */
+export const tunerSpec = ({ band = 3, look = 'flat' }: { band?: number; look?: string } = {}): PlotSpec => ({
+  frame: cart({ dim: 'interval', unit: 'cents', range: [-50, 50] }, { dim: 'index', unit: 'channel', range: [-0.5, 0.5] }),
+  layers: [{ source: 'cents', reading: 'cents', mark: 'needle', options: { band } }],
+  look,
+});
+
 export const PRESETS: Record<string, PlotSpec> = {
   Scope: scopeSpec(),
   Waveform: waveformSpec({ view: [0, 10] }),
@@ -404,11 +454,7 @@ export const PRESETS: Record<string, PlotSpec> = {
   Scalogram: spectrographSpec({ view: [0, 10], reading: 'cwt' }),
   Lissajous: lissajousSpec(),
   Harmonograph: harmonographSpec({ fx: 261.63, fy: 392 }),
-  Tuner: {
-    frame: cart({ dim: 'interval', unit: 'cents', range: [-50, 50] }, dbfs()),
-    layers: [{ source: 'tap', reading: 'cents', mark: 'needle', memory: { kind: 'hold', ms: 300 } }],
-    look: 'flat',
-  },
+  Tuner: tunerSpec(),
   Wheel: {
     frame: { x: { ...hz, wrap: { period: 12 } }, y: time(), projection: 'polar' },
     layers: [{ source: 'tap', reading: 'spectra', mark: 'image', memory: { kind: 'scroll', ms: 8000 }, z: dbfs(-90), colour: 'pitch' }],
@@ -424,9 +470,5 @@ export const PRESETS: Record<string, PlotSpec> = {
     layers: [{ source: 'tap', reading: 'chroma', mark: 'bars', memory: { kind: 'hold', ms: 800, fall: 12 }, colour: 'pitch' }],
     look: 'amber',
   },
-  'Piano roll': {
-    frame: cart(time(), { dim: 'frequency', unit: 'midi', range: [21, 108], ticks: 'notes' }),
-    layers: [{ source: 'events', reading: 'events', mark: 'rects', z: fs, colour: 'pitch' }],
-    look: 'flat',
-  },
+  'Piano roll': rollSpec({ view: [0, 10] }),
 };

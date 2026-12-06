@@ -123,7 +123,7 @@ History is not a retro effect: holding a maximum level is the same choice.
 | Scalogram    | cwt of a take → image, z level                               | time                           | frequency Hz, log | cartesian  |
 | Lissajous    | xy → line (decay)                                            | level FS (left)                | level FS (right)  | cartesian  |
 | Harmonograph | forks → line (decay)                                         | level FS (fork x)              | level FS (fork y) | cartesian  |
-| Tuner        | pitch → needle (hold)                                        | interval cents                 |                   | cartesian  |
+| Tuner        | cents → needle (decision 007)                                | interval cents                 |                   | cartesian  |
 | Wheel        | spectrum → image (scroll), z level                           | frequency, wrapped             | time              | polar      |
 | Helix        | spectrum → line (decay)                                      | frequency midi, wrap 12        | level dB          | spiral     |
 | Fifths       | chroma → bars (hold)                                         | frequency midi, wrap 12 step 7 | level dB          | polar      |

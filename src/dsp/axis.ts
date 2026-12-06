@@ -256,6 +256,9 @@ function ticksIn(p: Placed): Tick[] {
         major: Math.abs(v - Math.round(v / (step * 5)) * step * 5) < step / 1000,
       });
     }
+  } else if (axis.dim === 'interval' && axis.unit === 'cents') {
+    // A tuner's axis: a tick each 10 cents, sharp signed.
+    for (let v = Math.ceil(lo / 10) * 10; v <= hi + 1e-9; v += 10) out.push({ at: fraction(p, v), label: v > 0 ? `+${v}` : `${v}`, major: v === 0 });
   } else if (axis.dim === 'level' && axis.unit !== 'FS') {
     const step = hi - lo > 40 ? 12 : 6;
     for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push({ at: fraction(p, v), label: `${v}`, major: v === 0 });

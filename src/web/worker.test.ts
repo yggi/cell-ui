@@ -44,3 +44,13 @@ describe('the analysis client, with no worker', () => {
     expect(seen.every((s) => s === 2)).toBe(true);
   });
 });
+
+describe('a tuner’s look, with no worker (#12)', () => {
+  it('reads the pitch of a look’s samples on the page', async () => {
+    const a = new Analysis(null);
+    const data = Float32Array.from(sine(110, 16384, RATE, { amplitude: 0.5 }));
+    const p = await a.pitch(data, RATE);
+    expect(Math.abs(1200 * Math.log2(p!.hz / 110))).toBeLessThan(1);
+    expect(await a.pitch(new Float32Array(16384), RATE)).toBeUndefined();
+  });
+});

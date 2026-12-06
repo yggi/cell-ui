@@ -4,6 +4,7 @@
 // made, the same job runs on the page a few milliseconds at a time.
 
 import { gridJob, gridShape, type GridOptions } from '../dsp/cwt';
+import { lookPitch } from '../dsp/tuning';
 import type { Spectrogram } from '../dsp/spectrogram';
 
 export type ToAnalysis =
@@ -11,9 +12,10 @@ export type ToAnalysis =
   | { type: 'samples'; take: number; offset: number; data: Float32Array }
   | { type: 'drop'; take: number }
   | { type: 'spectrogram'; req: number; take: number; options: GridOptions }
-  | { type: 'cancel'; req: number };
+  | { type: 'cancel'; req: number }
+  | { type: 'pitch'; req: number; rate: number; data: Float32Array };
 
-export type FromAnalysis = { type: 'columns'; req: number; from: number; to: number; levels: Uint8Array };
+export type FromAnalysis = { type: 'columns'; req: number; from: number; to: number; levels: Uint8Array } | { type: 'pitch'; req: number; hz: number; clarity: number };
 
 /** A take's channel as the worker reads it. */
 export interface Channel {
@@ -58,6 +60,22 @@ export class Analysis {
     return !!this.worker;
   }
 
+  /**
+   * A look's pitch, worked out off the page (the tuner's, yggi/cell-ui#12): `data` is handed over, so it is empty after;
+   * where there is no worker, on the page.
+   */
+  pitch(data: Float32Array, rate: number): Promise<{ hz: number; clarity: number } | undefined> {
+    if (!this.worker) return Promise.resolve(lookPitch(data, rate));
+    const req = this.next++;
+    return new Promise((resolve) => {
+      this.listeners.set(req, (m) => {
+        this.listeners.delete(req);
+        resolve(m.type === 'pitch' && m.hz > 0 ? { hz: m.hz, clarity: m.clarity } : undefined);
+      });
+      this.worker!.postMessage({ type: 'pitch', req, rate, data } satisfies ToAnalysis, [data.buffer]);
+    });
+  }
+
   /** A handle a view asks through: each request cancels its last. */
   requester(): Requester {
     return new Requester(this);
@@ -74,6 +92,7 @@ export class Analysis {
     const take = this.send(channel);
     const req = this.next++;
     this.listeners.set(req, (m) => {
+      if (m.type !== 'columns') return;
       levels.set(m.levels, m.from * shape.bands);
       ready = m.to;
       if (ready >= shape.columns) this.listeners.delete(req);

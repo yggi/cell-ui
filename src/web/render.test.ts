@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { fraction } from '../dsp/axis';
-import { PRESETS, harmonographSpec, levelMeterSpec, lissajousSpec, scopeSpec, spectrographSpec, spectrumSpec, waterfallSpec, waveformSpec } from '../dsp/plot';
+import { PRESETS, harmonographSpec, rollSpec, tunerSpec, levelMeterSpec, lissajousSpec, scopeSpec, spectrographSpec, spectrumSpec, waterfallSpec, waveformSpec } from '../dsp/plot';
 import { spectrogramOf } from '../dsp/spectrogram';
 import { peakPyramid } from '../dsp/peaks';
+import { indexNotes } from '../dsp/notes';
+import { pitchHex } from '../dsp/pitch-colour';
 import { noise } from '../dsp/signals';
 import { Renderer, pyramidOf, rgbOfCss, toneTable, type Ctx, type DrawArgs, type Take } from './render';
 import { functionTap } from './tap';
@@ -101,7 +103,8 @@ describe('the renderer', () => {
   });
 
   it('refuses what it does not draw yet, with a message, and draws the rest', () => {
-    expect(new Renderer(PRESETS.Tuner!).refusals.map((x) => x.why)).toEqual(['cents is not drawn yet']);
+    expect(new Renderer({ ...PRESETS.Spectrum!, layers: [{ source: 'tap', reading: 'chroma', mark: 'bars' }] }).refusals.map((x) => x.why)).toEqual(['chroma is not drawn yet']);
+    expect(new Renderer(PRESETS.Tuner!).refusals).toEqual([]);
     expect(new Renderer(PRESETS.Wheel!).refusals.map((x) => x.why)).toEqual(['an image is drawn on a cartesian frame only, for now (#8)']);
     for (const name of ['Spectrum', 'Spectrum wheel', 'Tonal spectrum', 'Waterfall', 'Spectrograph', 'Scalogram'])
       expect([name, new Renderer(PRESETS[name]!).refusals]).toEqual([name, []]);
@@ -350,5 +353,53 @@ describe('the frequency views', () => {
     now += 0.5;
     r.draw(recorder().ctx, args({ width: 400, height: 400, sources: { tap }, dt: 500 }));
     expect(r.forksOf(0)?.restarted).toBe(true);
+  });
+});
+
+describe('the piano roll (#11)', () => {
+  const notes = indexNotes([
+    { start: 0, end: 1, pitch: 60 },
+    { start: 1, end: 2, pitch: 64, velocity: 0 },
+    { start: 5, end: 6, pitch: 67 },
+    { start: 0, end: 2, pitch: 90 },
+  ]);
+  it('draws the notes in view as rows of their pitch, coloured by it, velocity as brightness', () => {
+    const r = new Renderer(rollSpec({ view: [0, 2], pitches: [59, 70], playhead: false, rows: false }));
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ sources: { notes }, width: 1000, height: 120 }));
+    const rects = calls.filter((c) => c.op === 'fillRect');
+    expect(rects.map((c) => c.style)).toEqual([pitchHex(60), pitchHex(64)]);
+    expect(rects.map((c) => c.alpha)).toEqual([1, 0.35]);
+    const [c, e] = rects.map((c) => c.args);
+    // a row a semitone: E sits 4 rows above C, each a twelfth of the height, a pixel's gap between notes
+    const row = r.geometry(1000, 120, 1).box.h / 12;
+    expect(c![1]! - e![1]!).toBeCloseTo(4 * row, 5);
+    expect(c![3]).toBeCloseTo(row - 1, 5);
+    expect(e![0]).toBeGreaterThan(c![0]!);
+  });
+  it('shades the black keys’ rows, five an octave', () => {
+    const r = new Renderer(rollSpec({ view: [0, 2], pitches: [60, 71], playhead: false }));
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ sources: { notes: indexNotes([]) } }));
+    expect(calls.filter((c) => c.op === 'fillRect').length).toBe(5);
+  });
+});
+
+describe('the tuner’s needle (#12)', () => {
+  const tokens = LOOKS.flat!.tokens;
+  it('shades the band in tune and draws the needle at the cents, in the core in tune and the warning out of it', () => {
+    const r = new Renderer(tunerSpec({ band: 3 }));
+    const strokes = (cents: number | undefined) => {
+      const { ctx, calls } = recorder();
+      r.draw(ctx, args({ sources: { cents }, tokens, width: 1000, height: 100 }));
+      const band = calls.filter((c) => c.op === 'fillRect');
+      expect(band).toHaveLength(1);
+      expect(band[0]!.args[2]).toBeCloseTo((6 / 100) * 1000, 5);
+      return calls.filter((c) => c.op === 'stroke').map((c) => c.style);
+    };
+    expect(strokes(undefined)).toEqual([]);
+    expect(strokes(2)).toEqual([tokens['--cell-ui-beam-core']]);
+    expect(strokes(-20)).toEqual([tokens['--cell-ui-warn']]);
+    expect(strokes(80)).toEqual([tokens['--cell-ui-warn']]);
   });
 });
