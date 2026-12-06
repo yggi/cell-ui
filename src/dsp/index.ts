@@ -58,6 +58,7 @@ export { estimateAdaptive, estimatePitch, frameFor, mpm, yin, type Adaptive, typ
 export { MAGMA, oklab, rampTable, rgbOf, srgb } from './ramp';
 export { harmonic, noise, sine, sum, sweep, uniform, type SineOptions } from './signals';
 export { triggerAt, type TriggerOptions } from './trigger';
+export { ScalogramJob, gridJob, gridShape, pyramidLevelOf, scalogramOf, scalogramShape, type GridOptions, type ScalogramOptions } from './cwt';
 export { SpectrogramJob, foldOctaves, levelByte, spectrogramOf, spectrogramShape, type Spectrogram, type SpectrogramOptions, type SpectrogramShape } from './spectrogram';
 export { STEP, edgeMoved, keyStep, markerMoved, markerPlaced, markerRemoved, pixelOf, stepped, valueAtPixel } from './edit';
 export { FORKS_CATCH_UP, FRAME, Forks, QUIET, drift, forkAbove, justRatio, qOf, type ForkOptions, type JustRatio } from './forks';

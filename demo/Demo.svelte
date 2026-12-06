@@ -3,11 +3,11 @@
   // the bounds of yggi/cell-ui#6 are measured on.
   import { onMount } from 'svelte';
   import { amplitudeOf, dbOf, rms } from '../src/dsp/level';
-  import { harmonic, noise, sum } from '../src/dsp/signals';
+  import { harmonic, noise, sum, sweep } from '../src/dsp/signals';
   import { onFrames } from '../src/web/frames';
   import { micTap, type Mic, type Tap } from '../src/web/tap';
   import { forkAbove, qOf } from '../src/dsp/forks';
-  import { Harmonograph, LevelMeter, Lissajous, Markers, Ramps, Region, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
+  import { Harmonograph, LevelMeter, Lissajous, Markers, Ramps, Region, Scalogram, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
   import type { Geometry } from '../src/web/render';
   import type { TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
@@ -104,6 +104,16 @@
   let draws = $state({ wave: 0, graph: 0 });
   const drawn = { wave: 0, graph: 0 };
   let editReady = $state(false);
+  // The scalogram's take (yggi/cell-ui#9): its bound's, 30 s at 48 kHz, a sweep from 20 Hz to 20 kHz over the struck
+  // tones, made on request, each grid's time to ready shown and read by tools/scalogram/bench.mjs.
+  let chirp = $state.raw<{ channels: Float32Array[]; sampleRate: number }>();
+  let chirpView = $state<[number, number]>([0, 30]);
+  let ready = $state({ cwt: 0, stft: 0 });
+  function makeChirp() {
+    const s = sweep(20, 20000, 30 * RATE, RATE, 0.3);
+    ready = { cwt: 0, stft: 0 };
+    chirp = { channels: [Float32Array.from(s, (v, i) => v + 0.5 * hit(i / RATE))], sampleRate: RATE };
+  }
   const seconds = (v: number) => `${v.toFixed(3)} s`;
 
   // The figures (yggi/cell-ui#8): two notes struck every 2 s, tempered as a keyboard plays them, written once a choice
@@ -263,6 +273,27 @@
       <span>{view[0].toFixed(3)} – {view[1].toFixed(3)} s: wheel to zoom, drag to pan</span>
       <span class="cost" data-ready={spectrographMs ? Math.round(spectrographMs) : undefined}>
         {cost.wave.toFixed(2)} ms a waveform draw, {cost.spectrograph.toFixed(2)} ms a spectrograph draw{spectrographMs ? `; ready in ${Math.round(spectrographMs)} ms` : ''}
+      </span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Scalogram: the wavelets' view</h2>
+    <p>A Morlet wavelet transform on the spectrogram's bands: sharp in time low down, where the spectrogram's window smears, and wider in pitch high up.</p>
+    {#if chirp}
+      <div class="screen wave"><Waveform take={chirp} bind:view={chirpView} label="The sweep" /></div>
+      <div class="screen graph" data-shot="scalogram">
+        <Scalogram take={chirp} bind:view={chirpView} {colour} label="The sweep, its scalogram" onready={(ms) => (ready.cwt = ms)} />
+      </div>
+      <!-- the spectrogram once the scalogram is ready, so the worker times each alone -->
+      <div class="screen graph" data-shot="scalogram-stft">
+        {#if ready.cwt}<Spectrograph take={chirp} bind:view={chirpView} {colour} label="The sweep, its spectrogram" onready={(ms) => (ready.stft = ms)} />{/if}
+      </div>
+    {/if}
+    <div class="row">
+      <button onclick={makeChirp}>A 30 s sweep</button>
+      <span class="cost" data-cwt={ready.cwt ? Math.round(ready.cwt) : undefined} data-stft={ready.stft ? Math.round(ready.stft) : undefined}>
+        {ready.cwt ? `scalogram ready in ${Math.round(ready.cwt)} ms` : ''}{ready.stft ? `, spectrogram in ${Math.round(ready.stft)} ms` : ''}
       </span>
     </div>
   </section>

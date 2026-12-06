@@ -1,5 +1,5 @@
 <!--
-  A preset of the Plot (decision 002): a take's spectrogram, computed in the analysis worker (decision 004) and
+  A preset of the Plot (decision 002): a take's spectrogram, or with `transform="wavelet"` its scalogram (Scalogram), computed in the analysis worker (decision 004) and
   drawn as it fills; zoomed and panned as Waveform is, so the two share one `view`. Zoomed in past what the whole
   take's columns show, the span in view is computed again, finer, and drawn over it.
 -->
@@ -22,6 +22,8 @@
     floor?: number;
     look?: string;
     label?: string;
+    /** Fourier's spectrogram, or the wavelets' scalogram (yggi/cell-ui#9). */
+    transform?: 'fourier' | 'wavelet';
     /** The analysis worker: the page's one by default. */
     worker?: Analysis;
     overlay?: Snippet<[Geometry]>;
@@ -39,6 +41,7 @@
     floor = -90,
     look = 'flat',
     label = 'Spectrograph',
+    transform = 'fourier',
     worker,
     overlay,
     onframe,
@@ -48,7 +51,7 @@
   const duration = $derived((take.channels[0]?.length ?? 0) / take.sampleRate);
   const shown = $derived<[number, number]>(view ?? [0, duration || 1]);
   const samples = $derived(take.channels[channel] ?? take.channels[0]!);
-  const spec = $derived(spectrographSpec({ view: shown, colour, floor, look }));
+  const spec = $derived(spectrographSpec({ view: shown, colour, floor, look, reading: transform === 'wavelet' ? 'cwt' : 'spectrogram' }));
   let grid = $state.raw<Spectrogram>();
   let detail = $state.raw<Spectrogram>();
   const sources = $derived({ grid, detail });
@@ -66,7 +69,7 @@
     const r = source.requester();
     const t0 = performance.now();
     grid = detail = undefined;
-    r.spectrogram({ samples, sampleRate: take.sampleRate }, { floorDb: floor }, (g) => {
+    r.spectrogram({ samples, sampleRate: take.sampleRate }, { floorDb: floor, transform }, (g) => {
       grid = g;
       if (g.ready === g.columns) onready?.(performance.now() - t0);
     });
@@ -99,6 +102,7 @@
         { samples, sampleRate: take.sampleRate },
         {
           floorDb: floor,
+          transform,
           from: Math.max(0, (a - pad) * take.sampleRate),
           to: Math.min(samples.length, (b + pad) * take.sampleRate),
           maxColumns: Math.min(4096, Math.ceil(width * 2)),

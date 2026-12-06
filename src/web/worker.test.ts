@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { scalogramOf } from '../dsp/cwt';
 import { sine } from '../dsp/signals';
 import { spectrogramOf, type Spectrogram } from '../dsp/spectrogram';
 import { Analysis } from './worker';
@@ -22,6 +23,14 @@ describe('the analysis client, with no worker', () => {
     await until(() => !!last && last.ready === last.columns);
     expect(states).toEqual([...states].sort((x, y) => x - y));
     expect(last!.levels).toEqual(spectrogramOf(channel.samples, RATE).levels);
+  });
+
+  it('fills a scalogram when asked for the wavelets, ending equal to the whole', async () => {
+    const a = new Analysis(null);
+    let last: Spectrogram | undefined;
+    a.requester().spectrogram(channel, { transform: 'wavelet' }, (g) => (last = g));
+    await until(() => !!last && last.ready === last.columns);
+    expect(last!.levels).toEqual(scalogramOf(channel.samples, RATE).levels);
   });
 
   it('computes only the latest of a view’s requests', async () => {

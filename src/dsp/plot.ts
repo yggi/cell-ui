@@ -340,12 +340,14 @@ export interface SpectrographOptions {
   floor?: number;
   colour?: 'pitch' | 'ramp';
   look?: string;
+  /** Fourier's spectrogram (`spectrogram`), or the wavelets' scalogram (`cwt`, yggi/cell-ui#9). */
+  reading?: 'spectrogram' | 'cwt';
 }
 
-/** A take's spectrogram: the whole take's (`grid`), and over it a finer one of the span in view (`detail`) once computed. */
-export const spectrographSpec = ({ view, lowHz = 20, highHz = 20000, floor = -90, colour = 'pitch', look = 'flat' }: SpectrographOptions): PlotSpec => ({
+/** A take's spectrogram or scalogram: the whole take's (`grid`), and over it a finer one of the span in view (`detail`) once computed. */
+export const spectrographSpec = ({ view, lowHz = 20, highHz = 20000, floor = -90, colour = 'pitch', look = 'flat', reading = 'spectrogram' }: SpectrographOptions): PlotSpec => ({
   frame: cart(time(view), { ...hz, range: [lowHz, highHz] }),
-  layers: (['grid', 'detail'] as const).map((source) => ({ source, reading: 'spectrogram', mark: 'image', z: dbfs(floor), colour })),
+  layers: (['grid', 'detail'] as const).map((source) => ({ source, reading, mark: 'image', z: dbfs(floor), colour })),
   look,
 });
 
@@ -399,7 +401,7 @@ export const PRESETS: Record<string, PlotSpec> = {
   'Tonal spectrum': spectrumSpec({ fold12: true }),
   Waterfall: waterfallSpec(),
   Spectrograph: spectrographSpec({ view: [0, 10] }),
-  Scalogram: { frame: cart(time(), hz), layers: [{ source: 'take', reading: 'cwt', mark: 'image', z: dbfs(-90), colour: 'pitch' }], look: 'flat' },
+  Scalogram: spectrographSpec({ view: [0, 10], reading: 'cwt' }),
   Lissajous: lissajousSpec(),
   Harmonograph: harmonographSpec({ fx: 261.63, fy: 392 }),
   Tuner: {

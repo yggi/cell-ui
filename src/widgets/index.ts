@@ -5,6 +5,7 @@ export { default as Lissajous } from './Lissajous.svelte';
 export { default as Plot } from './Plot.svelte';
 export { default as Scope } from './Scope.svelte';
 export { default as Spectrograph } from './Spectrograph.svelte';
+export { default as Scalogram } from './Scalogram.svelte';
 export { default as Spectrum } from './Spectrum.svelte';
 export { default as Waterfall } from './Waterfall.svelte';
 export { default as Waveform } from './Waveform.svelte';
