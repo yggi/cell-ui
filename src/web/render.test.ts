@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { fraction } from '../dsp/axis';
 import { PRESETS, harmonographSpec, levelMeterSpec, lissajousSpec, scopeSpec, spectrographSpec, spectrumSpec, waterfallSpec, waveformSpec } from '../dsp/plot';
 import { spectrogramOf } from '../dsp/spectrogram';
+import { peakPyramid } from '../dsp/peaks';
 import { noise } from '../dsp/signals';
-import { Renderer, rgbOfCss, toneTable, type Ctx, type DrawArgs } from './render';
+import { Renderer, pyramidOf, rgbOfCss, toneTable, type Ctx, type DrawArgs, type Take } from './render';
 import { functionTap } from './tap';
 import { LOOKS } from './tokens';
 
@@ -135,6 +136,26 @@ describe('the renderer', () => {
     expect(performance.now() - t0).toBeLessThan(100);
     expect(calls.filter((c) => c.op === 'fill')).toHaveLength(1);
     expect(calls.filter((c) => c.op === 'moveTo').at(-1)!.args[0]).toBeCloseTo(800, 6);
+  });
+
+  it("draws a take from its kept peaks as from its own, in under a quarter of the time, and makes its own when they don't fit", () => {
+    const samples = Float32Array.from(noise(300 * 48000, 3, 0.3));
+    const made = peakPyramid(samples);
+    const kept = { block: made.block, min: made.min, max: made.max };
+    const drawn = (take: Take) => {
+      const { ctx, calls } = recorder();
+      const t0 = performance.now();
+      new Renderer(waveformSpec({ view: [0, 300] })).draw(ctx, args({ width: 1600, sources: { take } }));
+      return { ms: performance.now() - t0, path: calls.filter((c) => c.op === 'lineTo').map((c) => c.args) };
+    };
+    const own = drawn({ channels: [samples], sampleRate: 48000 });
+    const fromKept = drawn({ channels: [samples], sampleRate: 48000, peaks: [kept] });
+    expect(fromKept.path).toEqual(own.path);
+    expect(fromKept.ms).toBeLessThan(own.ms / 4); // the columns alone, about 5 ms against 45
+    // kept for another length: ignored, the pyramid made from the samples
+    const short = { block: 256, min: made.min.subarray(1), max: made.max.subarray(1) };
+    expect(pyramidOf(samples, short).min).toEqual(made.min);
+    expect(pyramidOf(samples, kept).min).toBe(made.min);
   });
 
   it('marks a held view', () => {

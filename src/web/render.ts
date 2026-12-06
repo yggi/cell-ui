@@ -22,6 +22,18 @@ import { lookOf, type Look, type Token } from './tokens';
 export interface Take {
   readonly channels: readonly Float32Array[];
   readonly sampleRate: number;
+  /**
+   * Each channel's min and max a block, made before (an app's kept peaks): a waveform reads them rather than make its
+   * own in one pass over the take, which is 60 ms for 300 s at 48 kHz. Ignored where their count doesn't fit the channel.
+   */
+  readonly peaks?: readonly (TakePeaks | undefined)[];
+}
+
+/** A channel's min and max a block of `block` samples, as `peakPyramid` makes them. */
+export interface TakePeaks {
+  readonly block: number;
+  readonly min: Float32Array;
+  readonly max: Float32Array;
 }
 
 /** What `<Plot sources={…}>` maps a layer's `source` to. */
@@ -363,10 +375,11 @@ export class Renderer {
       }
       case 'peaks': {
         if (!isTake(source)) return;
-        const data = source.channels[Number(layer.options?.channel ?? 0)] ?? source.channels[0];
+        const channel = source.channels[Number(layer.options?.channel ?? 0)] ? Number(layer.options?.channel ?? 0) : 0;
+        const data = source.channels[channel];
         if (!data) return;
         let p = this.pyramids.get(data);
-        if (!p) this.pyramids.set(data, (p = peakPyramid(data)));
+        if (!p) this.pyramids.set(data, (p = pyramidOf(data, source.peaks?.[channel])));
         // A column a CSS pixel: finer is lost on the eye and doubles the work at DPR 2.
         const cols = Math.max(1, Math.round(g.box.w / a.dpr / (a.rung >= 2 ? 2 : 1)));
         if (s.out?.length !== cols * 2) s.out = new Float32Array(cols * 2);
@@ -901,4 +914,10 @@ export class Renderer {
     ctx.globalAlpha = 1;
     ctx.stroke();
   }
+}
+
+/** A channel's pyramid: its kept peaks when their count fits it, else made in one pass. */
+export function pyramidOf(samples: Float32Array, kept: TakePeaks | undefined): PeakPyramid {
+  const n = kept && kept.block > 0 ? Math.ceil(samples.length / kept.block) : -1;
+  return kept && kept.min.length === n && kept.max.length === n ? { samples, block: kept.block, min: kept.min, max: kept.max } : peakPyramid(samples);
 }
