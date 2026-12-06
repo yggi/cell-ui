@@ -11,6 +11,8 @@ import { estimatePitch } from '../dsp/pitch';
 import { midiOf, pitchHex, pitchTable } from '../dsp/pitch-colour';
 import { check, type Layer, type PlotSpec } from '../dsp/plot';
 import { rampTable, rgbOf } from '../dsp/ramp';
+import { Forks, type ForkOptions } from '../dsp/forks';
+import { MEMORY_SIDE, Phosphor, phosphorTable } from '../dsp/phosphor';
 import { foldOctaves, type Spectrogram } from '../dsp/spectrogram';
 import { triggerAt } from '../dsp/trigger';
 import type { Tap } from './tap';
@@ -56,7 +58,7 @@ export type Ctx = Pick<
 };
 
 /** Which readings this renderer draws; the rest of decision 002's table lands with #8 and #9. */
-export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram'] as const;
+export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'xy', 'forks'] as const;
 
 /** How often a pitch needle is estimated, ms. */
 export const PITCH_EVERY = 100;
@@ -146,7 +148,7 @@ interface LayerState {
   /** The newest trace's slot. */
   head?: number;
   lastSample?: number;
-  out?: Float32Array;
+  out?: Float32Array<ArrayBuffer>;
   spectra?: Spectra;
   /** What the bands were made for, so they are made again only when it changes. */
   bandsKey?: string;
@@ -161,7 +163,34 @@ interface LayerState {
   /** ms owed to a scrolled image, or since the pitch was last estimated. */
   owed?: number;
   pitch?: { hz: number } | undefined;
+  /** A figure's: the forks, its memory (and p7's flash), its points this frame, where its beam was last. */
+  forks?: Forks;
+  figure?: Figure;
 }
+
+interface Figure {
+  memory: Phosphor;
+  flash?: Phosphor;
+  /** The points this frame in the frame's units (an `xy` layer's), device px, and memory px. */
+  xy: Float32Array;
+  pts: Float32Array;
+  /** Each fresh segment's dwell bucket. */
+  bucket: Uint8Array;
+  mem: Float32Array;
+  /** Where the beam ended last frame, device px and memory px; none when the figure starts over. */
+  head?: [number, number];
+  memHead?: [number, number];
+  surface?: Surface;
+  pixels?: ImageData;
+  tables?: { key: string; glow: Uint8ClampedArray; flash?: Uint8ClampedArray };
+}
+
+/** At most this many points of a figure a frame. */
+const FIGURE_POINTS = 840;
+/** How a figure's fresh segments are sorted by dwell: 8 brightness buckets, each one path (decision 003). */
+const DWELL_BUCKETS = 8;
+/** A figure's light a second of beam: a still spot fills its pixel at once, a figure of a few thousand px a frame settles near 1. */
+const DWELL_LIGHT = 1500;
 
 const isTap = (s: Source): s is Tap => typeof s === 'object' && s !== null && 'read' in s;
 const isTake = (s: Source): s is Take => typeof s === 'object' && s !== null && 'channels' in s && Array.isArray((s as Take).channels);
@@ -190,6 +219,8 @@ export interface DrawArgs {
   rung: number;
   /** Fixes `auto` ranges and gives units their context. */
   context?: UnitContext;
+  /** Who blooms the beam where the look glows (decision 003): its own passes (`stroke`, the default), or `Plot`'s CSS blur, or nothing. */
+  bloom?: 'stroke' | 'css' | 'none';
 }
 
 export class Renderer {
@@ -200,6 +231,8 @@ export class Renderer {
   private readonly meters = new Map<Tap, { gain: number; meters: Ballistics[]; stepped: number }>();
   private readonly pyramids = new WeakMap<Float32Array, PeakPyramid>();
   private frameNo = 0;
+  /** This frame's bloom, as `DrawArgs` gave it. */
+  private bloom: DrawArgs['bloom'] = 'stroke';
   private meterBuf: Float32Array<ArrayBuffer> = new Float32Array(0);
 
   constructor(spec: PlotSpec) {
@@ -230,6 +263,7 @@ export class Renderer {
   /** Draw one frame. */
   draw(ctx: Ctx, a: DrawArgs): void {
     this.frameNo++;
+    this.bloom = a.bloom ?? 'stroke';
     const g = this.geometry(a.width, a.height, a.dpr, a.context);
     ctx.clearRect(0, 0, a.width, a.height);
     for (const [i, layer] of this.spec.layers.entries()) {
@@ -254,12 +288,12 @@ export class Renderer {
   }
 
   /** A stroke in the look's beam: three passes with a hot core where the look glows (off from the ladder's third rung). */
-  private beam(ctx: Ctx, path: () => void, colour: unknown, core: string, w: number, rung: number, alpha = 1): void {
+  private beam(ctx: Ctx, path: () => void, colour: unknown, core: string, w: number, rung: number, alpha = 1, bloom: DrawArgs['bloom'] = this.bloom): void {
     // Round joins only on the newest trace: on a faded one they cost the raster and show nothing.
     const fresh = alpha === 1;
     ctx.lineCap = fresh ? 'round' : 'butt';
     ctx.lineJoin = fresh ? 'round' : 'bevel';
-    if (this.look.glow && rung < 3) {
+    if (this.look.glow && rung < 3 && bloom === 'stroke') {
       ctx.strokeStyle = colour;
       for (const [width, a] of [
         [3.4, 0.09],
@@ -442,6 +476,41 @@ export class Renderer {
         const f = fraction(g.x, found.hz);
         if (f < 0 || f > 1) return;
         this.needle(ctx, g, 'x', found.hz, t['--cell-ui-beam-core'], a.dpr);
+        return;
+      }
+      case 'xy':
+      case 'forks': {
+        if (!isTap(source)) return;
+        const f = (s.figure ??= this.figureOf(g, a));
+        if (f.memory.w !== Math.min(MEMORY_SIDE, Math.max(1, Math.round(g.box.w / a.dpr))) || f.memory.h !== Math.min(MEMORY_SIDE, Math.max(1, Math.round(g.box.h / a.dpr))))
+          Object.assign(f, this.figureOf(g, a));
+        // Only the samples the time since the last frame covers; past CATCH_UP the figure starts over (decision 004).
+        const gap = a.dt > CATCH_UP;
+        const n = Math.max(1, Math.min(Math.round((source.sampleRate * (gap ? 1000 / 60 : a.dt)) / 1000), Math.round((source.sampleRate * CATCH_UP) / 1000)));
+        if (s.buf?.length !== n) s.buf = new Float32Array(n);
+        const channel = Number(layer.options?.channel ?? 0);
+        source.read(s.buf, channel);
+        let count: number;
+        let quiet = false;
+        if (layer.reading === 'forks') {
+          const o = this.forkOptions(layer, source.sampleRate);
+          s.forks ??= new Forks();
+          s.out ??= new Float32Array(FIGURE_POINTS * 2);
+          count = s.forks.run(s.buf, a.dt, o, s.out);
+          quiet = s.forks.quiet;
+          if (s.forks.restarted) f.head = f.memHead = undefined;
+        } else {
+          // Left across, right up: the newest n samples of each, decimated to at most FIGURE_POINTS.
+          if (s.lastSample === undefined || gap) f.head = f.memHead = undefined;
+          s.lastSample = 1;
+          if (s.out?.length !== n) s.out = new Float32Array(n);
+          source.read(s.out, source.channels > 1 ? channel + 1 : channel);
+          const dec = Math.max(1, Math.ceil(n / FIGURE_POINTS));
+          const gain = Number(layer.options?.gain ?? 1);
+          count = 0;
+          for (let i = 0; i < n; i += dec, count++) ((f.xy[count * 2] = s.buf[i]! * gain), (f.xy[count * 2 + 1] = s.out[i]! * gain));
+        }
+        this.figure(ctx, g, f, layer.reading === 'forks' ? s.out! : f.xy, count, layer, a, quiet);
         return;
       }
       case 'spectra': {
@@ -641,6 +710,131 @@ export class Renderer {
   }
 
   /** An image's pixels onto its surface: all of it, or the columns `from`…`to`. */
+  private forkOptions(layer: Layer, sampleRate: number): ForkOptions {
+    const o = layer.options ?? {};
+    return { fx: Number(o.fx ?? 261.63), fy: Number(o.fy ?? 392), q: Number(o.q ?? 120), gain: Number(o.gain ?? 1), level: o.level === true, ember: o.ember !== false, sampleRate };
+  }
+
+  /** A figure's memory, at the box's CSS size up to MEMORY_SIDE a side, and p7's flash where the look has one. */
+  private figureOf(g: Geometry, a: DrawArgs): Figure {
+    const w = Math.min(MEMORY_SIDE, Math.max(1, Math.round(g.box.w / a.dpr)));
+    const h = Math.min(MEMORY_SIDE, Math.max(1, Math.round(g.box.h / a.dpr)));
+    return {
+      memory: new Phosphor(w, h),
+      ...(this.look.flash ? { flash: new Phosphor(w, h) } : {}),
+      xy: new Float32Array(FIGURE_POINTS * 2),
+      pts: new Float32Array(FIGURE_POINTS * 2),
+      bucket: new Uint8Array(FIGURE_POINTS),
+      mem: new Float32Array(FIGURE_POINTS * 2),
+      head: undefined,
+      memHead: undefined,
+      surface: undefined,
+      pixels: undefined,
+    };
+  }
+
+  /**
+   * A figure (decision 003): its memory faded by τ and lit along this frame's points by dwell, coloured and drawn,
+   * then the fresh points drawn on it as the beam, sorted into 8 buckets by segment length so a slow stroke is
+   * bright and a fast one faint; where only the ember drives the forks, the spot.
+   */
+  private figure(ctx: Ctx, g: Geometry, f: Figure, xy: Float32Array, count: number, layer: Layer, a: DrawArgs, quiet: boolean): void {
+    const t = a.tokens;
+    const tau = layer.memory?.kind === 'decay' ? layer.memory.tau : Number(t['--cell-ui-decay']) || 400;
+    const m = f.memory;
+    const sx = m.w / g.box.w;
+    const sy = m.h / g.box.h;
+    for (let i = 0; i < count; i++) {
+      const [x, y] = this.pt(g, xy[i * 2]!, xy[i * 2 + 1]!);
+      f.pts[i * 2] = x;
+      f.pts[i * 2 + 1] = y;
+      f.mem[i * 2] = (x - g.box.x) * sx;
+      f.mem[i * 2 + 1] = (y - g.box.y) * sy;
+    }
+    // The memory: a segment's light is its time, so the frame's light is spread over its points.
+    m.fade(a.dt, tau);
+    f.flash?.fade(a.dt, this.look.flash!);
+    if (count) {
+      // The beam's light is its time: DWELL_LIGHT a second, shared by the frame's segments; the ember's fainter.
+      const energy = ((quiet ? 0.25 : 1) * DWELL_LIGHT * a.dt) / 1000 / count;
+      m.trace(f.mem, count, energy, f.memHead);
+      f.flash?.trace(f.mem, count, energy * 1.5, f.memHead);
+    }
+    const key = `${t['--cell-ui-afterglow']} ${t['--cell-ui-beam']} ${t['--cell-ui-beam-core']} ${this.look.blend}`;
+    if (f.tables?.key !== key) {
+      const dark = this.look.blend === 'multiply' ? [255, 255, 255] : [0, 0, 0];
+      const glow = phosphorTable(dark, rgbOfCss(t['--cell-ui-afterglow']), rgbOfCss(t['--cell-ui-beam']));
+      f.tables = { key, glow, ...(f.flash ? { flash: phosphorTable([0, 0, 0], rgbOfCss(t['--cell-ui-beam']), rgbOfCss(t['--cell-ui-beam-core'])) } : {}) };
+    }
+    if (!f.surface && typeof ImageData !== 'undefined') {
+      f.surface = surfaceOf(m.w, m.h);
+      if (f.surface) f.pixels = new ImageData(m.w, m.h);
+    }
+    if (f.surface && f.pixels) {
+      const [top, bottom] = m.colour(
+        f.pixels.data,
+        f.tables.glow,
+        f.flash && f.tables.flash ? { memory: f.flash, table: f.tables.flash } : undefined,
+        this.look.blend === 'multiply',
+      );
+      if (bottom >= top) f.surface.ctx.putImageData(f.pixels, 0, 0, 0, top, m.w, bottom - top + 1);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(f.surface.canvas, 0, 0, m.w, m.h, g.box.x, g.box.y, g.box.w, g.box.h);
+    }
+    // The fresh trace, by dwell: a segment's length in CSS px sorts it into a bucket, log2, so 1 px and 128 px are 8 apart.
+    if (count) {
+      const head = f.head;
+      const w = 1.2 * a.dpr;
+      const first = head ? 0 : 1;
+      const used = new Uint16Array(DWELL_BUCKETS);
+      let px = head ? head[0] : f.pts[0]!;
+      let py = head ? head[1] : f.pts[1]!;
+      for (let i = first; i < count; i++) {
+        const x = f.pts[i * 2]!;
+        const y = f.pts[i * 2 + 1]!;
+        const k = Math.min(DWELL_BUCKETS - 1, Math.floor(Math.log2(1 + Math.hypot(x - px, y - py) / a.dpr)));
+        f.bucket[i] = k;
+        used[k]!++;
+        px = x;
+        py = y;
+      }
+      for (let b = 0; b < DWELL_BUCKETS; b++) {
+        if (!used[b]) continue;
+        const path = () => {
+          ctx.beginPath();
+          for (let i = first; i < count; i++) {
+            if (f.bucket[i] !== b) continue;
+            const prev = i === 0 ? head! : [f.pts[(i - 1) * 2]!, f.pts[(i - 1) * 2 + 1]!];
+            ctx.moveTo(prev[0]!, prev[1]!);
+            ctx.lineTo(f.pts[i * 2]!, f.pts[i * 2 + 1]!);
+          }
+        };
+        const alpha = (quiet ? 0.45 : 1) * (1 - b / DWELL_BUCKETS) ** 1.5;
+        this.beam(ctx, path, t['--cell-ui-beam'], t['--cell-ui-beam-core'], w, a.rung, Math.max(0.04, alpha));
+      }
+      f.head = [f.pts[(count - 1) * 2]!, f.pts[(count - 1) * 2 + 1]!];
+      f.memHead = [f.mem[(count - 1) * 2]!, f.mem[(count - 1) * 2 + 1]!];
+    }
+    if (quiet && f.head) {
+      // The spot, where the beam is this instant: Quintenzirkel's spark, a hot core in a soft ring.
+      const [x, y] = f.head;
+      ctx.fillStyle = t['--cell-ui-beam'];
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath();
+      ctx.moveTo(x + 4 * a.dpr, y);
+      for (let k = 1; k <= 12; k++) ctx.lineTo(x + 4 * a.dpr * Math.cos((k * Math.PI) / 6), y + 4 * a.dpr * Math.sin((k * Math.PI) / 6));
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = t['--cell-ui-beam-core'];
+      ctx.fillRect(x - a.dpr, y - a.dpr, 2 * a.dpr, 2 * a.dpr);
+    }
+  }
+
+  /** The forks of a `forks` layer, for a readout: their state, or none before the first frame. */
+  forksOf(layer: number): Forks | undefined {
+    return this.states[layer]?.forks;
+  }
+
   private upload(img: Img, from = 0, to = img.w): void {
     if (!img.surface) {
       img.surface = surfaceOf(img.w, img.h);

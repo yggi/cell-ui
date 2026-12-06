@@ -24,12 +24,24 @@
     overlay?: Snippet<[Geometry]>;
     /** Called with each frame's drawing time, ms: what the demo shows under a view. */
     onframe?: (ms: number) => void;
+    /**
+     * Who blooms the beam where the look glows (decision 003): the renderer's passes (`stroke`), the compositor's
+     * glow round the canvas (`css`), none, or `auto`: 30 frames each way on mount, keeping the one cheaper on the main thread.
+     */
+    bloom?: 'auto' | 'stroke' | 'css' | 'none';
+    /** Gives the renderer, for a readout of what it keeps (the harmonograph's forks). */
+    onrenderer?: (r: Renderer) => void;
   }
 
-  let { spec, sources, every = 0, live = true, label, overlay, onframe }: Props = $props();
+  let { spec, sources, every = 0, live = true, label, overlay, onframe, bloom = 'auto', onrenderer }: Props = $props();
 
   let root: HTMLDivElement;
   let canvas: HTMLCanvasElement;
+  /** The bloom drawn: what `bloom` asks, `auto` settling on one after its trial. */
+  let chosen = $state<'stroke' | 'css' | 'none'>('stroke');
+  // `auto`'s trial: frames drawn each way and their total time, stroke first.
+  const trial = { frames: 0, stroke: 0, css: 0 };
+  let trying = false;
   let box = $state.raw({ width: 0, height: 0 });
 
   const renderer = $derived(new Renderer(spec));
@@ -52,6 +64,17 @@
   let rung = 0;
 
   $effect(() => {
+    onrenderer?.(renderer);
+  });
+
+  $effect(() => {
+    const glows = lookOf(spec.look).glow && live;
+    trying = bloom === 'auto' && glows;
+    trial.frames = trial.stroke = trial.css = 0;
+    chosen = !glows ? 'stroke' : bloom === 'auto' ? 'stroke' : bloom;
+  });
+
+  $effect(() => {
     current = renderer;
     currentSources = sources;
     tokens = resolveTokens(root, spec.look);
@@ -68,8 +91,16 @@
       root.dataset.rung = String(r);
     }
     ctx.globalCompositeOperation = 'source-over';
-    current.draw(ctx, { ...fitted, dt, sources: currentSources, tokens, rung: r });
-    onframe?.(performance.now() - t0);
+    const mode = chosen;
+    current.draw(ctx, { ...fitted, dt, sources: currentSources, tokens, rung: r, bloom: mode });
+    const ms = performance.now() - t0;
+    if (trying) {
+      trial[mode === 'css' ? 'css' : 'stroke'] += ms;
+      trial.frames++;
+      if (trial.frames === 30) chosen = 'css';
+      else if (trial.frames === 60) ((trying = false), (chosen = trial.css < trial.stroke ? 'css' : 'stroke'));
+    }
+    onframe?.(ms);
   }
 
   onMount(() => {
@@ -95,7 +126,7 @@
   });
 </script>
 
-<div class="cell-ui-plot" class:glass={look.glass} data-look={spec.look} style={editDefaults} bind:this={root} role="img" aria-label={label}>
+<div class="cell-ui-plot" class:glass={look.glass} data-look={spec.look} data-bloom={chosen} style={editDefaults} bind:this={root} role="img" aria-label={label}>
   {#if cartesian}
     <svg class="graticule" aria-hidden="true">
       {#each xTicks as tick (tick.at)}
@@ -123,7 +154,7 @@
       {/each}
     </svg>
   {/if}
-  <canvas bind:this={canvas} style:mix-blend-mode={look.blend}></canvas>
+  <canvas bind:this={canvas} class:bloom={chosen === 'css'} style:mix-blend-mode={look.blend}></canvas>
   {#if renderer.refusals.length}
     <ul class="refused">
       {#each renderer.refusals as r (r.layer)}
@@ -155,6 +186,14 @@
     inset: 0;
     width: 100%;
     height: 100%;
+  }
+  /* The CSS bloom: the compositor's glow round what the canvas drew, no second canvas and no copy a frame. */
+  canvas.bloom {
+    filter: drop-shadow(0 0 calc(var(--cell-ui-bloom, 6) * 0.5px) var(--cell-ui-beam, #e6e2d6));
+  }
+  :global(.cell-ui-plot[data-rung='3']) canvas.bloom,
+  :global(.cell-ui-plot[data-rung='4']) canvas.bloom {
+    filter: none;
   }
   .graticule {
     pointer-events: none;

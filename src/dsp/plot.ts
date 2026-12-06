@@ -153,7 +153,7 @@ export const READINGS: Record<string, ReadingKind> = {
       { dim: 'level', unit: 'FS' },
     ],
     marks: ['line', 'dots'],
-    takes: 'value',
+    takes: 'tap',
   },
   events: {
     shape: 'grid',
@@ -349,6 +349,46 @@ export const spectrographSpec = ({ view, lowHz = 20, highHz = 20000, floor = -90
   look,
 });
 
+export interface LissajousOptions {
+  /** The afterglow's τ, ms: 700 by default. */
+  tau?: number;
+  /** The figure's size, a multiplier on full scale. */
+  gain?: number;
+  look?: string;
+}
+
+/** Left across, right up: a stereo tap's figure, kept in a phosphor (decision 003). */
+export const lissajousSpec = ({ tau = 700, gain = 1, look = 'amber' }: LissajousOptions = {}): PlotSpec => ({
+  frame: cart(fs, fs),
+  layers: [{ source: 'tap', reading: 'xy', options: { gain }, mark: 'line', memory: { kind: 'decay', tau } }],
+  look,
+});
+
+export interface HarmonographOptions {
+  /** The fork across and the fork up, Hz. */
+  fx: number;
+  fy: number;
+  /** How sharply the forks are tuned (`qOf`): 121 by default, Quintenzirkel's "tuned". */
+  q?: number;
+  /** The figure's size, a multiplier: 1 frames the reference swing. */
+  gain?: number;
+  /** Level the figure with a soft knee. */
+  level?: boolean;
+  /** The ember: the forks hear a floor of noise, so in silence the spot wanders at their bandwidth. */
+  ember?: boolean;
+  /** The afterglow's τ, ms: 700 by default. */
+  tau?: number;
+  channel?: number;
+  look?: string;
+}
+
+/** Two forks driven by a tap, one across and one up (yggi/cell-ui#8): the harmonograph, kept in a phosphor. */
+export const harmonographSpec = ({ fx, fy, q = 121, gain = 1, level = false, ember = true, tau = 700, channel = 0, look = 'amber' }: HarmonographOptions): PlotSpec => ({
+  frame: cart(fs, fs),
+  layers: [{ source: 'tap', reading: 'forks', options: { fx, fy, q, gain, level, ember, channel }, mark: 'line', memory: { kind: 'decay', tau } }],
+  look,
+});
+
 /** Decision 002's presets table, row by row, as specs: each one `check` accepts (`plot.test.ts`). */
 export const PRESETS: Record<string, PlotSpec> = {
   Scope: scopeSpec(),
@@ -360,8 +400,8 @@ export const PRESETS: Record<string, PlotSpec> = {
   Waterfall: waterfallSpec(),
   Spectrograph: spectrographSpec({ view: [0, 10] }),
   Scalogram: { frame: cart(time(), hz), layers: [{ source: 'take', reading: 'cwt', mark: 'image', z: dbfs(-90), colour: 'pitch' }], look: 'flat' },
-  Lissajous: { frame: cart(fs, fs), layers: [{ source: 'tap', reading: 'xy', mark: 'line', memory: { kind: 'decay', tau: 700 } }], look: 'amber' },
-  Harmonograph: { frame: cart(fs, fs), layers: [{ source: 'forks', reading: 'forks', mark: 'line', memory: { kind: 'decay', tau: 700 } }], look: 'amber' },
+  Lissajous: lissajousSpec(),
+  Harmonograph: harmonographSpec({ fx: 261.63, fy: 392 }),
   Tuner: {
     frame: cart({ dim: 'interval', unit: 'cents', range: [-50, 50] }, dbfs()),
     layers: [{ source: 'tap', reading: 'cents', mark: 'needle', memory: { kind: 'hold', ms: 300 } }],

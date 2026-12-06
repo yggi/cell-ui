@@ -13,7 +13,7 @@ Quintenzirkel's rule for a record of time: never join two times with no mark bet
 
 - **Audio never waits for a view.** Nothing on the audio thread posts to the main thread and waits; a view pulls the newest samples when it draws (`Tap.read`, decision 002), so a skipped frame queues nothing.
 - **A recorder never goes through the main thread.** An app's capture sends its blocks from an AudioWorklet over a `MessagePort` straight to a worker that keeps them; the page gets levels and state, latest wins. (cell-universe's recorder, yggi/cell-universe#14, is the first.)
-- **A reading with history catches up a bounded amount**: the harmonograph's forks and a waterfall's rows integrate at most 100 ms of audio missed by a late frame (`CATCH_UP`); past that a waterfall writes a row of ink where the gap was and goes on, and the forks reset (#8).
+- **A reading with history catches up a bounded amount**: the harmonograph's forks and a waterfall's rows integrate at most 100 ms of audio missed by a late frame (`CATCH_UP`); past that a waterfall writes a row of ink where the gap was and goes on, and the forks start again from rest, their figure's head with them, rather than join two times with no mark between (`FORKS_CATCH_UP`, `dsp/forks.ts`).
 - **One frame loop** for every view (lifted from Cell studio's `ticker.ts` when #6 lands): one `requestAnimationFrame`, a 6 ms budget a frame for views, jobs falling due together spread over frames, nothing while the page is hidden, nothing for a view off screen (an `IntersectionObserver`).
 - **A ladder, not a cliff.** While the frame time's moving average is over 45 ms, step one rung down a second; while it is under 26 ms, one rung up:
   1. live views at half their rate;

@@ -1,5 +1,7 @@
 // @yggi/cell-ui/widgets: the Svelte 5 views, each a preset of the Plot (decision 002).
+export { default as Harmonograph } from './Harmonograph.svelte';
 export { default as LevelMeter } from './LevelMeter.svelte';
+export { default as Lissajous } from './Lissajous.svelte';
 export { default as Plot } from './Plot.svelte';
 export { default as Scope } from './Scope.svelte';
 export { default as Spectrograph } from './Spectrograph.svelte';
