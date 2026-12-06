@@ -1,8 +1,8 @@
-// The analysis worker (decision 004): takes held as their samples arrive, spectrograms computed over them a few
+// The analysis worker (decision 004): takes held as their samples arrive, spectrograms and scalograms computed over them a few
 // columns at a time, each request's columns posted back as they are done, its buffer transferred. A request a
 // widget no longer wants is cancelled by its client, so the newest one is the one computed.
 
-import { SpectrogramJob } from '../dsp/spectrogram';
+import { gridJob } from '../dsp/cwt';
 import type { FromAnalysis, ToAnalysis } from './worker';
 
 const scope = self as unknown as { postMessage(m: FromAnalysis, transfer?: Transferable[]): void; onmessage: ((e: MessageEvent<ToAnalysis>) => void) | null };
@@ -14,7 +14,7 @@ interface Held {
 }
 
 const takes = new Map<number, Held>();
-const jobs = new Map<number, { job: SpectrogramJob; take: Held; sent: number }>();
+const jobs = new Map<number, { job: ReturnType<typeof gridJob>; take: Held; sent: number }>();
 let scheduled = false;
 
 /** Columns a step: about 15 ms of work, so a cancel or the next samples wait no longer than that. */
@@ -60,7 +60,7 @@ scope.onmessage = ({ data: m }) => {
     case 'spectrogram': {
       const t = takes.get(m.take);
       if (!t) return;
-      jobs.set(m.req, { job: new SpectrogramJob(t.samples, t.rate, m.options), take: t, sent: 0 });
+      jobs.set(m.req, { job: gridJob(t.samples, t.rate, m.options), take: t, sent: 0 });
       schedule();
       return;
     }

@@ -1,15 +1,16 @@
 // The one analysis worker (decision 004) and its client: a take is sent once, in slices of a second (copied and
-// transferred, so the page keeps its own), and a view asks for its spectrogram through a `Requester` of its own,
+// transferred, so the page keeps its own), and a view asks for its spectrogram, or its scalogram, through a `Requester` of its own,
 // which cancels what it asked before: one request in flight a widget, the latest wins. Where no worker can be
 // made, the same job runs on the page a few milliseconds at a time.
 
-import { SpectrogramJob, spectrogramShape, type Spectrogram, type SpectrogramOptions } from '../dsp/spectrogram';
+import { gridJob, gridShape, type GridOptions } from '../dsp/cwt';
+import type { Spectrogram } from '../dsp/spectrogram';
 
 export type ToAnalysis =
   | { type: 'take'; take: number; length: number; rate: number }
   | { type: 'samples'; take: number; offset: number; data: Float32Array }
   | { type: 'drop'; take: number }
-  | { type: 'spectrogram'; req: number; take: number; options: SpectrogramOptions }
+  | { type: 'spectrogram'; req: number; take: number; options: GridOptions }
   | { type: 'cancel'; req: number };
 
 export type FromAnalysis = { type: 'columns'; req: number; from: number; to: number; levels: Uint8Array };
@@ -63,8 +64,8 @@ export class Analysis {
   }
 
   /** @internal Start a spectrogram; returns how to cancel it. */
-  start(channel: Channel, options: SpectrogramOptions, on: OnSpectrogram): () => void {
-    const shape = spectrogramShape(channel.samples.length, channel.sampleRate, options);
+  start(channel: Channel, options: GridOptions, on: OnSpectrogram): () => void {
+    const shape = gridShape(channel.samples.length, channel.sampleRate, options);
     const levels = new Uint8Array(shape.columns * shape.bands);
     let ready = 0;
     const report = () => on({ ...shape, levels, ready });
@@ -105,8 +106,8 @@ export class Analysis {
   }
 
   /** The job on the page, `BUDGET_MS` a task. */
-  private onPage(channel: Channel, options: SpectrogramOptions, each: (from: number, to: number, job: SpectrogramJob) => void): () => void {
-    const job = new SpectrogramJob(channel.samples, channel.sampleRate, options);
+  private onPage(channel: Channel, options: GridOptions, each: (from: number, to: number, job: ReturnType<typeof gridJob>) => void): () => void {
+    const job = gridJob(channel.samples, channel.sampleRate, options);
     let stopped = false;
     const run = () => {
       if (stopped) return;
@@ -126,7 +127,7 @@ export class Requester {
   private cancel: (() => void) | undefined;
   constructor(private readonly analysis: Analysis) {}
 
-  spectrogram(channel: Channel, options: SpectrogramOptions, on: OnSpectrogram): void {
+  spectrogram(channel: Channel, options: GridOptions, on: OnSpectrogram): void {
     this.stop();
     this.cancel = this.analysis.start(channel, options, on);
   }

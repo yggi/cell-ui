@@ -100,9 +100,10 @@ describe('the renderer', () => {
   });
 
   it('refuses what it does not draw yet, with a message, and draws the rest', () => {
-    expect(new Renderer(PRESETS.Scalogram!).refusals.map((x) => x.why)).toEqual(['cwt is not drawn yet']);
+    expect(new Renderer(PRESETS.Tuner!).refusals.map((x) => x.why)).toEqual(['cents is not drawn yet']);
     expect(new Renderer(PRESETS.Wheel!).refusals.map((x) => x.why)).toEqual(['an image is drawn on a cartesian frame only, for now (#8)']);
-    for (const name of ['Spectrum', 'Spectrum wheel', 'Tonal spectrum', 'Waterfall', 'Spectrograph']) expect([name, new Renderer(PRESETS[name]!).refusals]).toEqual([name, []]);
+    for (const name of ['Spectrum', 'Spectrum wheel', 'Tonal spectrum', 'Waterfall', 'Spectrograph', 'Scalogram'])
+      expect([name, new Renderer(PRESETS[name]!).refusals]).toEqual([name, []]);
     expect(new Renderer(PRESETS.Scope!).refusals).toEqual([]);
     expect(new Renderer(PRESETS.LevelMeter!).refusals).toEqual([]);
     expect(new Renderer(PRESETS.Waveform!).refusals).toEqual([]);

@@ -58,7 +58,7 @@ export type Ctx = Pick<
 };
 
 /** Which readings this renderer draws; the rest of decision 002's table lands with #8 and #9. */
-export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'xy', 'forks'] as const;
+export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'cwt', 'xy', 'forks'] as const;
 
 /** How often a pitch needle is estimated, ms. */
 export const PITCH_EVERY = 100;
@@ -563,7 +563,9 @@ export class Renderer {
         ctx.drawImage(img.surface.canvas, 0, 0, img.w, img.h, x0, g.box.y, x1 - x0, g.box.h);
         return;
       }
-      case 'spectrogram': {
+      case 'spectrogram':
+      case 'cwt': {
+        // A scalogram is a grid on the spectrogram's bands, drawn alike (yggi/cell-ui#9).
         if (!isGrid(source) || !source.ready) return;
         const tones = this.tones(s, source.bands, source.lowHz, source.perOctave, layer.colour === 'ramp' ? 'ramp' : 'pitch', t);
         let img = s.image;
