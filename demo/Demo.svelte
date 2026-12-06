@@ -9,7 +9,7 @@
   import { forkAbove, qOf } from '../src/dsp/forks';
   import { Harmonograph, LevelMeter, Lissajous, Markers, Ramps, Region, Scalogram, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
   import type { Geometry } from '../src/web/render';
-  import type { TakeState } from '../src/widgets/types';
+  import type { Clip, TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
 
   const RATE = 48000;
@@ -77,6 +77,7 @@
   let release = $state(600);
   let armed = $state(false);
   let takeState = $state<TakeState>('waiting');
+  let clip = $state<Clip>(null);
   let view = $state<[number, number]>([0, 20]);
   const duration = $derived(take.channels[0]!.length / RATE);
   let coords = $state<'cartesian' | 'polar'>('cartesian');
@@ -220,11 +221,12 @@
   <section>
     <h2>Level meter: gain, trigger, release</h2>
     <div class="row top">
-      <div class="screen meter" data-shot="meter"><LevelMeter {tap} bind:gain bind:trigger {release} state={takeState} {armed} onframe={ema('meter')} /></div>
+      <div class="screen meter" data-shot="meter"><LevelMeter {tap} bind:gain bind:trigger bind:clip {release} state={takeState} {armed} onframe={ema('meter')} /></div>
       <div class="controls">
         <label>Release <input type="range" min="0" max="5000" step="50" bind:value={release} /> {release} ms</label>
         <label><input type="checkbox" bind:checked={armed} /> Armed: record instead of preview</label>
         <p>Gain {gain > 0 ? '+' : ''}{gain} dB, trigger {trigger} dBFS: drag the handles, or focus one and use the arrows.</p>
+        <p>Clip: {clip ?? 'none'} (raise the gain past full scale for the gain's; press the lamp to clear it).</p>
         <span class="cost">{cost.meter.toFixed(2)} ms a frame</span>
       </div>
     </div>

@@ -66,8 +66,9 @@ try {
       ['meter-200', 1],
     ]) {
       // Every box in it, the dot's too, by its top: a dot alone on a line counts as one.
-      const lines = await page.locator(`[data-shot="${shot}"] .lamp`).evaluate((el) => {
-        const boxes = [...el.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+      const lines = await page.locator(`[data-shot="${shot}"] .status`).evaluate((el) => {
+        // the release's countdown is a line under the words, not a line of them
+        const boxes = [...el.querySelectorAll(':scope > :not(.countdown), :scope > * *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
         const tops = boxes.map((r) => r.top).sort((a, b) => a - b);
         return tops.filter((t, i) => i === 0 || t - tops[i - 1] > 6).length;
       });

@@ -10,7 +10,7 @@ export { default as Spectrum } from './Spectrum.svelte';
 export { default as Waterfall } from './Waterfall.svelte';
 export { default as Waveform } from './Waveform.svelte';
 export { zoomPan, type ZoomOptions } from './zoom';
-export type { TakeState } from './types';
+export type { Clip, TakeState } from './types';
 export { default as Markers } from './edit/Markers.svelte';
 export { default as Ramps } from './edit/Ramps.svelte';
 export { default as Region } from './edit/Region.svelte';

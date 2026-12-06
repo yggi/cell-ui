@@ -72,6 +72,9 @@ export type Ctx = Pick<
 /** Which readings this renderer draws; the rest of decision 002's table lands with #8 and #9. */
 export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'cwt', 'xy', 'forks'] as const;
 
+/** Where a level meter's bars turn hot, dBFS: 3 dB under full scale. */
+export const HOT_DB = -3;
+
 /** How often a pitch needle is estimated, ms. */
 export const PITCH_EVERY = 100;
 
@@ -625,11 +628,25 @@ export class Renderer {
           const db = layer.memory?.kind === 'hold' ? st.holdDb : ofPeak ? st.peakDb : st.db;
           const over = db >= -0.1 || st.clips > 0;
           if (layer.mark === 'bars') {
-            const [x0, y0] = this.pt(g, c - 0.35, floor);
-            const [x1, y1] = this.pt(g, c + 0.35, Math.max(floor, db));
-            ctx.fillStyle = t['--cell-ui-beam'];
+            // In zones when the layer names its threshold: the beam's colour up to it, the warning's over it, hot from
+            // HOT_DB, so how near a take is to clipping reads at a glance.
+            const zoneAt = layer.options?.zones === undefined ? undefined : valueOf(a.sources[String(layer.options.zones)]);
+            const segments: [number, number, string][] =
+              zoneAt === undefined
+                ? [[floor, db, t['--cell-ui-beam']]]
+                : [
+                    [floor, Math.min(db, zoneAt, HOT_DB), t['--cell-ui-beam']],
+                    [Math.min(zoneAt, HOT_DB), Math.min(db, HOT_DB), t['--cell-ui-warn']],
+                    [HOT_DB, db, t['--cell-ui-hot']],
+                  ];
             ctx.globalAlpha = 0.9;
-            ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+            for (const [lo, hi, colour] of segments) {
+              if (hi <= Math.max(lo, floor)) continue;
+              const [x0, y0] = this.pt(g, c - 0.35, Math.max(lo, floor));
+              const [x1, y1] = this.pt(g, c + 0.35, hi);
+              ctx.fillStyle = colour;
+              ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+            }
             ctx.globalAlpha = 1;
             if (st.clips > 0) {
               const [cx0, cy] = this.pt(g, c - 0.35, 0);

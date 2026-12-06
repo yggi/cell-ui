@@ -120,9 +120,12 @@ describe('the renderer', () => {
     const r = new Renderer(levelMeterSpec({ floor: -60 }));
     let rec = recorder();
     for (let i = 0; i < 30; i++) r.draw((rec = recorder()).ctx, args({ sources: { tap, gain: 6, trigger: -20 }, dt: 50 }));
-    const bar = rec.calls.find((c) => c.op === 'fillRect')!;
-    const topDb = -60 * (bar.args[1]! / 200); // the bar's top, back in dB
-    expect(Math.abs(topDb - -6)).toBeLessThan(0.2);
+    // the bar in zones: the beam's colour to the trigger, the warning's from it to its top
+    const [low, high] = rec.calls.filter((c) => c.op === 'fillRect');
+    const dbAt = (y: number) => -60 * (y / 200); // back in dB
+    expect([low!.style, high!.style]).toEqual([LOOKS.amber!.tokens['--cell-ui-beam'], LOOKS.amber!.tokens['--cell-ui-warn']]);
+    expect(dbAt(low!.args[1]!)).toBeCloseTo(-20, 6);
+    expect(Math.abs(dbAt(high!.args[1]!) - -6)).toBeLessThan(0.2);
     const trig = rec.calls.filter((c) => c.op === 'moveTo').at(-1)!;
     expect(-60 * (trig.args[1]! / 200)).toBeCloseTo(-20, 6);
   });
@@ -156,6 +159,22 @@ describe('the renderer', () => {
     const short = { block: 256, min: made.min.subarray(1), max: made.max.subarray(1) };
     expect(pyramidOf(samples, short).min).toEqual(made.min);
     expect(pyramidOf(samples, kept).min).toBe(made.min);
+  });
+
+  it('draws a level from 3 dB under full scale hot', () => {
+    const tap = functionTap(
+      48000,
+      1,
+      (t) => 0.9 * Math.sign(Math.sin(2 * Math.PI * 100 * t)),
+      () => 1,
+    ); // a square at −0.9 dBFS
+    const r = new Renderer(levelMeterSpec({ floor: -60 }));
+    let rec = recorder();
+    for (let i = 0; i < 30; i++) r.draw((rec = recorder()).ctx, args({ sources: { tap, trigger: -20 }, dt: 50 }));
+    const bars = rec.calls.filter((c) => c.op === 'fillRect').slice(0, 3);
+    const t = LOOKS.amber!.tokens;
+    expect(bars.map((b) => b.style)).toEqual([t['--cell-ui-beam'], t['--cell-ui-warn'], t['--cell-ui-hot']]);
+    expect(-60 * (bars[2]!.args[1]! / 200)).toBeCloseTo(-0.9, 0);
   });
 
   it('marks a held view', () => {
