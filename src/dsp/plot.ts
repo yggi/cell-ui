@@ -245,7 +245,7 @@ export interface LevelMeterOptions {
 export const levelMeterSpec = ({ channels = 1, floor = -60, holdMs = 1500, look = 'flat' }: LevelMeterOptions = {}): PlotSpec => ({
   frame: cart({ dim: 'index', unit: 'channel', range: [-0.5, channels - 0.5] }, dbfs(floor)),
   layers: [
-    { source: 'tap', reading: 'level', mark: 'bars' },
+    { source: 'tap', reading: 'level', mark: 'bars', options: { zones: 'trigger' } },
     { source: 'tap', reading: 'level', options: { of: 'peak' }, mark: 'dots', memory: { kind: 'hold', ms: holdMs, fall: 20 } },
     { source: 'trigger', reading: 'threshold', mark: 'needle' },
   ],

@@ -112,22 +112,22 @@ History is not a retro effect: holding a maximum level is the same choice.
 
 ### The continuum, as presets
 
-| Widget       | layers: reading → mark (memory)                     | x                              | y                 | projection |
-| ------------ | --------------------------------------------------- | ------------------------------ | ----------------- | ---------- |
-| Scope        | wave → line (decay), each voice → line              | time (triggered)               | level FS          | cartesian  |
-| Waveform     | peaks → band; playhead → needle                     | time (a take)                  | level FS          | cartesian  |
-| LevelMeter   | level → bars; level → dots (hold); trigger → needle | channel                        | level dBFS        | cartesian  |
-| Spectrum     | spectrum → area (hold, falling); pitch → needle     | frequency Hz, log              | level dBFS        | cartesian  |
-| Waterfall    | spectrum → image (scroll), z level                  | frequency Hz, log              | time              | cartesian  |
-| Spectrograph | spectrum of a take → image, z level                 | time                           | frequency Hz, log | cartesian  |
-| Scalogram    | cwt of a take → image, z level                      | time                           | frequency Hz, log | cartesian  |
-| Lissajous    | xy → line (decay)                                   | level FS (left)                | level FS (right)  | cartesian  |
-| Harmonograph | forks → line (decay)                                | level FS (fork x)              | level FS (fork y) | cartesian  |
-| Tuner        | pitch → needle (hold)                               | interval cents                 |                   | cartesian  |
-| Wheel        | spectrum → image (scroll), z level                  | frequency, wrapped             | time              | polar      |
-| Helix        | spectrum → line (decay)                             | frequency midi, wrap 12        | level dB          | spiral     |
-| Fifths       | chroma → bars (hold)                                | frequency midi, wrap 12 step 7 | level dB          | polar      |
-| Piano roll   | events → rects, z velocity                          | time                           | frequency midi    | cartesian  |
+| Widget       | layers: reading → mark (memory)                              | x                              | y                 | projection |
+| ------------ | ------------------------------------------------------------ | ------------------------------ | ----------------- | ---------- |
+| Scope        | wave → line (decay), each voice → line                       | time (triggered)               | level FS          | cartesian  |
+| Waveform     | peaks → band; playhead → needle                              | time (a take)                  | level FS          | cartesian  |
+| LevelMeter   | level → bars in zones; level → dots (hold); trigger → needle | channel                        | level dBFS        | cartesian  |
+| Spectrum     | spectrum → area (hold, falling); pitch → needle              | frequency Hz, log              | level dBFS        | cartesian  |
+| Waterfall    | spectrum → image (scroll), z level                           | frequency Hz, log              | time              | cartesian  |
+| Spectrograph | spectrum of a take → image, z level                          | time                           | frequency Hz, log | cartesian  |
+| Scalogram    | cwt of a take → image, z level                               | time                           | frequency Hz, log | cartesian  |
+| Lissajous    | xy → line (decay)                                            | level FS (left)                | level FS (right)  | cartesian  |
+| Harmonograph | forks → line (decay)                                         | level FS (fork x)              | level FS (fork y) | cartesian  |
+| Tuner        | pitch → needle (hold)                                        | interval cents                 |                   | cartesian  |
+| Wheel        | spectrum → image (scroll), z level                           | frequency, wrapped             | time              | polar      |
+| Helix        | spectrum → line (decay)                                      | frequency midi, wrap 12        | level dB          | spiral     |
+| Fifths       | chroma → bars (hold)                                         | frequency midi, wrap 12 step 7 | level dB          | polar      |
+| Piano roll   | events → rects, z velocity                                   | time                           | frequency midi    | cartesian  |
 
 Between the rows, one choice apart: a tonal spectrum (a wrap), a spectrum with afterglow (`decay`), a polar scope, a sideways waterfall (x and y swapped), a spectrograph with the take's notes over it (a second layer on the same pitch axis).
 
@@ -168,3 +168,4 @@ Between the rows, one choice apart: a tonal spectrum (a wrap), a spectrum with a
   `tools/labels/e2e.mjs` measures it at 390 and 1440 px in headless Chromium, by hand (about 10 s), with the y labels clear of a handle (decision 005) and the level meter's caption on 2 lines at 90 px and 1 from 200 px (#32).
 - A new view is first tried as a spec; a new reading, mark, memory or projection is the change, a new widget only a name for a spec used often.
 - Sources lifted: quintenzirkel `src/4-ink/` @ 5166260, jambot `packages/spectrum` and `apps/web/src/tune/` @ cd60e46, cell-studio `src/ui/ScopeView.svelte`, `SpectrumWheel.svelte`, `src/layout/spectrum.ts`, `src/layout/timeview.ts` @ c9da3f3, cells `src/engine/time/` and `src/engine/helix.ts` @ 62fee57, each named in its file when it lands.
+- A level meter's bars are in zones when the layer names its threshold (`options.zones`): the beam's colour up to the trigger, the warning's over it, hot from 3 dB under full scale (`HOT_DB`, yggi/cell-universe#31); its widget latches a clip, the input's own at full scale or only the gain's, bound as `clip`, and shows armed or previewing, the take's state in words and the release counting down.
