@@ -6,7 +6,8 @@
   import { harmonic, noise, sum } from '../src/dsp/signals';
   import { onFrames } from '../src/web/frames';
   import { micTap, type Mic, type Tap } from '../src/web/tap';
-  import { LevelMeter, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
+  import { LevelMeter, Markers, Ramps, Region, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
+  import type { Geometry } from '../src/web/render';
   import type { TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
 
@@ -88,6 +89,19 @@
   const costs = { scope: 0, meter: 0, wave: 0, spectrum: 0, waterfall: 0, spectrograph: 0 };
   const ema = (k: keyof typeof costs) => (v: number) => (costs[k] += (v - costs[k]) * 0.1);
 
+  // The edit layers (yggi/cell-ui#25) over the 20 s take, on their own view: a region, its ramps and markers, the
+  // values the demo's to keep, as an app's. `draws` counts the views' canvas draws, so a drag shows it costs none.
+  let editView = $state<[number, number]>([0, 20]);
+  let region = $state<[number, number]>([2.5, 12]);
+  let rampIn = $state(0.4);
+  let rampOut = $state(1.5);
+  let markers = $state<number[]>([5, 7.5]);
+  let placing = $state(false);
+  let draws = $state({ wave: 0, graph: 0 });
+  const drawn = { wave: 0, graph: 0 };
+  let editReady = $state(false);
+  const seconds = (v: number) => `${v.toFixed(3)} s`;
+
   async function useMic() {
     try {
       mic = await micTap(undefined, 1);
@@ -113,7 +127,7 @@
       },
       () => 33,
     );
-    const show = setInterval(() => (cost = { ...costs }), 500);
+    const show = setInterval(() => ((cost = { ...costs }), (draws = { ...drawn })), 100);
     return () => (stop(), clearInterval(show), mic?.stop());
   });
 </script>
@@ -193,6 +207,35 @@
         {cost.wave.toFixed(2)} ms a waveform draw, {cost.spectrograph.toFixed(2)} ms a spectrograph draw{spectrographMs ? `; ready in ${Math.round(spectrographMs)} ms` : ''}
       </span>
     </div>
+  </section>
+
+  {#snippet edit(g: Geometry)}
+    <Ramps {g} from={region[0]} to={region[1]} {rampIn} {rampOut} />
+    <Region {g} from={region[0]} to={region[1]} bounds={[0, duration]} format={seconds} onchange={(a, b) => (region = [a, b])} />
+    <Markers {g} at={markers} bounds={region} {placing} label="Cut" format={seconds} onchange={(at) => (markers = at)} />
+  {/snippet}
+  {#snippet shown(g: Geometry)}
+    <Ramps {g} from={region[0]} to={region[1]} {rampIn} {rampOut} />
+    <Region {g} from={region[0]} to={region[1]} passive />
+    <Markers {g} at={markers} passive />
+  {/snippet}
+
+  <section>
+    <h2>Edit layers: a region, its ramps, markers</h2>
+    <div class="screen wave" data-shot="edit"><Waveform {take} bind:view={editView} label="Editing" overlay={edit} onframe={() => drawn.wave++} /></div>
+    <div class="screen graph">
+      <Spectrograph {take} bind:view={editView} {colour} label="Editing, its spectrograph" overlay={shown} onframe={() => drawn.graph++} onready={() => (editReady = true)} />
+    </div>
+    <div class="row">
+      <label><input type="checkbox" bind:checked={placing} /> Place markers: a tap adds one</label>
+      <label>Ramp in <input type="range" min="0" max="3" step="0.05" bind:value={rampIn} /> {rampIn} s</label>
+      <label>Ramp out <input type="range" min="0" max="3" step="0.05" bind:value={rampOut} /> {rampOut} s</label>
+      <span data-region={region.map((v) => v.toFixed(4)).join(' ')} data-markers={markers.map((v) => v.toFixed(4)).join(' ')}>
+        {seconds(region[0])} – {seconds(region[1])}, markers {markers.map(seconds).join(', ') || 'none'}
+      </span>
+      <span class="cost" data-draws="{draws.wave} {draws.graph}" data-ready={editReady || undefined}>{draws.wave} waveform and {draws.graph} spectrograph draws</span>
+    </div>
+    <p>Drag an edge or a marker, or focus one: the arrows move it 1 % of the view, Shift 10 %, Home and End to its bounds, Delete removes a marker.</p>
   </section>
 </main>
 

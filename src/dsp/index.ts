@@ -55,3 +55,4 @@ export { MAGMA, oklab, rampTable, rgbOf, srgb } from './ramp';
 export { harmonic, noise, sine, sum, sweep, uniform, type SineOptions } from './signals';
 export { triggerAt, type TriggerOptions } from './trigger';
 export { SpectrogramJob, foldOctaves, levelByte, spectrogramOf, spectrogramShape, type Spectrogram, type SpectrogramOptions, type SpectrogramShape } from './spectrogram';
+export { STEP, edgeMoved, keyStep, markerMoved, markerPlaced, markerRemoved, pixelOf, stepped, valueAtPixel } from './edit';

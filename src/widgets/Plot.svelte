@@ -10,7 +10,7 @@
   import { fitCanvas, onThemeChange, resolveTokens } from '../web/canvas';
   import { onFrames, onScreen } from '../web/frames';
   import { Renderer, type Geometry, type Source } from '../web/render';
-  import { lookOf } from '../web/tokens';
+  import { EDIT_TOKENS, lookOf } from '../web/tokens';
 
   interface Props {
     spec: PlotSpec;
@@ -34,6 +34,9 @@
 
   const renderer = $derived(new Renderer(spec));
   const look = $derived(lookOf(spec.look));
+  // The look's values for what an overlay's edit layers draw (decision 005), under a second name, so a token an app
+  // maps still wins: `var(--cell-ui-shade, var(--cell-ui-look-shade))`.
+  const editDefaults = $derived(EDIT_TOKENS.map((t) => `${t.replace('--cell-ui-', '--cell-ui-look-')}: ${look.tokens[t]}`).join('; '));
   const geometry = $derived(renderer.geometry(box.width, box.height, 1));
   const cartesian = $derived(spec.frame.projection === 'cartesian');
   const xTicks = $derived(box.width ? ticksOf(geometry.x) : []);
@@ -92,7 +95,7 @@
   });
 </script>
 
-<div class="cell-ui-plot" class:glass={look.glass} data-look={spec.look} bind:this={root} role="img" aria-label={label}>
+<div class="cell-ui-plot" class:glass={look.glass} data-look={spec.look} style={editDefaults} bind:this={root} role="img" aria-label={label}>
   {#if cartesian}
     <svg class="graticule" aria-hidden="true">
       {#each xTicks as tick (tick.at)}
