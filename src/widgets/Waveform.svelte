@@ -28,7 +28,8 @@
   const duration = $derived((take.channels[0]?.length ?? 0) / take.sampleRate);
   const shown = $derived<[number, number]>(view ?? [0, duration || 1]);
   const spec = $derived(waveformSpec({ view: shown, look, playhead: false }));
-  const sources = $derived({ take: { channels: [take.channels[channel] ?? take.channels[0]!], sampleRate: take.sampleRate } });
+  const shownChannel = $derived(take.channels[channel] ? channel : 0);
+  const sources = $derived({ take: { channels: [take.channels[shownChannel]!], sampleRate: take.sampleRate, peaks: [take.peaks?.[shownChannel]] } });
   // The playhead is an element moved by the compositor, so the take is redrawn only when the view changes.
   const at = $derived(playhead === undefined || playhead < shown[0] || playhead > shown[1] ? undefined : (playhead - shown[0]) / (shown[1] - shown[0]));
 
