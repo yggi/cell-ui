@@ -205,8 +205,34 @@ const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A'
 
 const trim = (v: number) => String(Math.round(v * 1000) / 1000);
 
-/** The ticks a placed axis shows: octaves on frequency, divisions on time, steps of dB or FS on level. */
-export function ticksOf(p: Placed): Tick[] {
+/** The least distance between two labels, CSS px: across, a label like `1000 ms` and a gap; up, a line of 10 px type and a gap (#31). */
+export const LABEL_SPACING = { x: 64, y: 18 } as const;
+
+/** About how wide a label is at the graticule's 10 px type, CSS px, with its 3 px inset: 6 a character. */
+export const labelWidth = (label: string) => 3 + 6 * label.length;
+
+/**
+ * The ticks a placed axis shows: octaves on frequency, divisions on time, steps of dB or FS on level. Given how long
+ * the axis is on screen (`fit`), a tick keeps its line but loses its label where it would lie closer to the last
+ * label than `LABEL_SPACING` or run past the axis' end: the grid may be denser than its labels.
+ */
+export function ticksOf(p: Placed, fit?: { px: number; along: 'x' | 'y' }): Tick[] {
+  const ticks = ticksIn(p);
+  if (!fit) return ticks;
+  const spacing = LABEL_SPACING[fit.along];
+  let last = -Infinity;
+  return ticks
+    .sort((a, b) => a.at - b.at)
+    .map((t) => {
+      const px = t.at * fit.px;
+      const extent = fit.along === 'x' ? labelWidth(t.label) : 13;
+      if (px - last < spacing || px + extent > fit.px) return { ...t, label: '' };
+      last = px;
+      return t;
+    });
+}
+
+function ticksIn(p: Placed): Tick[] {
   const { axis } = p;
   const out: Tick[] = [];
   const [a, b] = [valueAt(p, 0), valueAt(p, 1)];

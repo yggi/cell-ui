@@ -94,6 +94,9 @@
   // values the demo's to keep, as an app's. `draws` counts the views' canvas draws, so a drag shows it costs none.
   let editView = $state<[number, number]>([0, 20]);
   let region = $state<[number, number]>([2.5, 12]);
+  // A take as short as cell-universe's 1.79 s one, a region resting at both edges: its labels clear of the handles (#30, #31).
+  let spanned = $state<[number, number]>([0, 1.79]);
+  let shortView = $state<[number, number]>([0, 1.79]);
   let rampIn = $state(0.4);
   let rampOut = $state(1.5);
   let markers = $state<number[]>([5, 7.5]);
@@ -215,6 +218,11 @@
         <span class="cost">{cost.meter.toFixed(2)} ms a frame</span>
       </div>
     </div>
+    <p>In a narrow column: 90 px, its caption on 2 lines at most, and 200 px, on 1 (#32).</p>
+    <div class="row top">
+      <div class="screen meter narrow" data-shot="meter-90"><LevelMeter {tap} {gain} {trigger} {release} state={takeState} {armed} /></div>
+      <div class="screen meter" style:width="200px" data-shot="meter-200"><LevelMeter {tap} {gain} {trigger} {release} state={takeState} {armed} /></div>
+    </div>
   </section>
 
   <section>
@@ -314,11 +322,27 @@
     <Region {g} from={region[0]} to={region[1]} bounds={[0, duration]} format={seconds} onchange={(a, b) => (region = [a, b])} />
     <Markers {g} at={markers} bounds={region} {placing} label="Cut" format={seconds} onchange={(at) => (markers = at)} />
   {/snippet}
+  {#snippet whole(g: Geometry)}
+    <Region {g} from={spanned[0]} to={spanned[1]} bounds={[0, 1.79]} format={seconds} onchange={(a, b) => (spanned = [a, b])} />
+  {/snippet}
   {#snippet shown(g: Geometry)}
     <Ramps {g} from={region[0]} to={region[1]} {rampIn} {rampOut} />
     <Region {g} from={region[0]} to={region[1]} passive />
     <Markers {g} at={markers} passive />
   {/snippet}
+
+  <section>
+    <h2>Labels: clear of a handle at the edge, one a 64 px across</h2>
+    <p>A 1.79 s take, its region from edge to edge, at a phone's 324 px and across the page (#30, #31).</p>
+    <div class="row top">
+      <div class="screen phone" data-shot="labels-324">
+        <Waveform {take} bind:view={shortView} label="A short take" overlay={whole} />
+        <Spectrograph {take} bind:view={shortView} {colour} label="A short take, its spectrograph" overlay={whole} />
+        <Spectrum {tap} label="A spectrum at a phone's width" />
+      </div>
+    </div>
+    <div class="screen wave" data-shot="labels-wide"><Waveform {take} bind:view={shortView} label="A short take, wide" overlay={whole} /></div>
+  </section>
 
   <section>
     <h2>Edit layers: a region, its ramps, markers</h2>
@@ -386,6 +410,15 @@
     width: 140px;
     height: 300px;
     padding-bottom: 28px;
+  }
+  .meter.narrow {
+    width: 90px;
+  }
+  .phone {
+    display: grid;
+    grid-template-rows: 120px 120px 120px;
+    gap: 8px;
+    width: 324px;
   }
   .wave {
     height: 180px;

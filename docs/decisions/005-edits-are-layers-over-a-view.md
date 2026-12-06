@@ -47,3 +47,4 @@ The piano roll's editing (#11) is the next case: notes moved and resized over a 
   - the keys' steps, a marker placed, dragged past another and deleted;
   - the view still panned off the handles.
 - cell-universe replaces its `TrimLayer` with these at the tag that ships them.
+- Under an overlay a plot's y labels sit 20 CSS px in from the left, clear of a handle resting at the edge (16 px to grab, 32 on a coarse pointer, centred on it; #30).

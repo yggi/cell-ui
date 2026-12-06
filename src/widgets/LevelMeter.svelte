@@ -131,12 +131,13 @@
     <Plot {spec} {sources} every={1000 / 30} {label} overlay={handles} {onframe} />
   </div>
   <div class="lamp" data-state={state} data-armed={armed} role="status">
-    <i></i>{state}{armed ? '' : ' (preview)'} · release {release} ms
+    <span><i></i>{state}</span>{#if !armed}<span>(preview)</span>{/if}<span class="release">· release {release} ms</span>
   </div>
 </div>
 
 <style>
   .level-meter {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: 28px 1fr;
     grid-template-rows: 1fr auto;
@@ -194,11 +195,37 @@
   .knob:focus-visible {
     outline: 2px solid var(--cell-ui-warn, #ffb224);
   }
+  /*
+   * The caption wraps between its words, never inside one (#32). Whole it needs about 210 px beside the gain, so the
+   * release shows from a 260 px meter (an app shows it beside its own control too); under 160 px the caption takes
+   * the meter's whole width on a row of its own, below the gain's value. A 90 px meter's caption takes 2 lines, a
+   * 200 px one's 1.
+   */
   .lamp {
     grid-column: 2;
     display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    align-items: center;
+    min-width: 0;
+  }
+  .lamp span {
+    display: flex;
     gap: 6px;
     align-items: center;
+    white-space: nowrap;
+  }
+  @container (width < 260px) {
+    .lamp .release {
+      display: none;
+    }
+  }
+  @container (width < 160px) {
+    .lamp {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      margin-top: 14px;
+    }
   }
   .lamp i {
     width: 8px;

@@ -164,5 +164,7 @@ Between the rows, one choice apart: a tonal spectrum (a wrap), a spectrum with a
 - Every spec round-trips through JSON unchanged.
 - Since #7 the renderer draws `spectrum` (area or line, a hold falling at 1.1 of the range a second, folded onto one octave on request), `pitch` (a needle), `spectra` (the waterfall, its image scrolled with `copyWithin`) and `spectrogram` (a take's, from the analysis worker, a finer span drawn over the whole); two rows join the table, a spectrum's wheel (`polar`) and its fold (`Tonal spectrum`).
 - A polar frame draws its graticule as rings at y's ticks and spokes at x's; an image on a polar frame (the `Wheel` preset) is refused with a message until #8.
+- A cartesian frame labels its ticks at most one per 64 CSS px across and 18 px up, and none past its end; a tick whose label is dropped keeps its line (`ticksOf`, #31).
+  `tools/labels/e2e.mjs` measures it at 390 and 1440 px in headless Chromium, by hand (about 10 s), with the y labels clear of a handle (decision 005) and the level meter's caption on 2 lines at 90 px and 1 from 200 px (#32).
 - A new view is first tried as a spec; a new reading, mark, memory or projection is the change, a new widget only a name for a spec used often.
 - Sources lifted: quintenzirkel `src/4-ink/` @ 5166260, jambot `packages/spectrum` and `apps/web/src/tune/` @ cd60e46, cell-studio `src/ui/ScopeView.svelte`, `SpectrumWheel.svelte`, `src/layout/spectrum.ts`, `src/layout/timeview.ts` @ c9da3f3, cells `src/engine/time/` and `src/engine/helix.ts` @ 62fee57, each named in its file when it lands.

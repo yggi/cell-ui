@@ -51,8 +51,11 @@
   const editDefaults = $derived(EDIT_TOKENS.map((t) => `${t.replace('--cell-ui-', '--cell-ui-look-')}: ${look.tokens[t]}`).join('; '));
   const geometry = $derived(renderer.geometry(box.width, box.height, 1));
   const cartesian = $derived(spec.frame.projection === 'cartesian');
-  const xTicks = $derived(box.width ? ticksOf(geometry.x) : []);
-  const yTicks = $derived(box.height ? ticksOf(geometry.y) : []);
+  const xTicks = $derived(box.width ? ticksOf(geometry.x, cartesian ? { px: geometry.box.w, along: 'x' } : undefined) : []);
+  const yTicks = $derived(box.height ? ticksOf(geometry.y, cartesian ? { px: geometry.box.h, along: 'y' } : undefined) : []);
+  // The y labels' inset, CSS px: clear of an edit layer's handle resting at the left edge (16 px to grab, 32 on a
+  // coarse pointer, centred on the edge) when there is an overlay, 3 otherwise (#30).
+  const inset = $derived(overlay ? 20 : 3);
   // A polar frame's graticule: a ring at each of y's ticks, a spoke at each of x's, in CSS pixels.
   const polar = $derived(spec.frame.projection === 'polar' && box.width ? { cx: box.width / 2, cy: box.height / 2, R: Math.min(box.width, box.height) / 2 } : undefined);
   const at = (fx: number, fy: number) => project('polar', { x: 0, y: 0, w: box.width, h: box.height }, fx, fy);
@@ -131,11 +134,11 @@
     <svg class="graticule" aria-hidden="true">
       {#each xTicks as tick (tick.at)}
         <line x1="{tick.at * 100}%" x2="{tick.at * 100}%" y1="0" y2="100%" class:major={tick.major} />
-        {#if tick.at > 0.04 && tick.at < 0.97}<text x="{tick.at * 100}%" y="100%" dx="3" dy="-4">{tick.label}</text>{/if}
+        {#if tick.label && tick.at > 0.04 && tick.at < 0.97}<text x="{tick.at * 100}%" y="100%" dx="3" dy="-4">{tick.label}</text>{/if}
       {/each}
       {#each yTicks as tick (tick.at)}
         <line y1="{(1 - tick.at) * 100}%" y2="{(1 - tick.at) * 100}%" x1="0" x2="100%" class:major={tick.major} />
-        {#if tick.at > 0.08 && tick.at < 0.97}<text y="{(1 - tick.at) * 100}%" x="3" dy="-3">{tick.label}</text>{/if}
+        {#if tick.label && tick.at > 0.08 && tick.at < 0.97}<text y="{(1 - tick.at) * 100}%" x={inset} dy="-3">{tick.label}</text>{/if}
       {/each}
     </svg>
   {/if}

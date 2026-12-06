@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNITS, convert, fraction, place, project, unproject, unwrapped, valueAt, type Box, type Dim, type Unit } from './axis';
+import { LABEL_SPACING, UNITS, convert, fraction, labelWidth, place, project, ticksOf, unproject, unwrapped, valueAt, type Box, type Dim, type Unit } from './axis';
 
 const context = { sampleRate: 48000, bpm: 120, a4: 440, loudest: 0.5 };
 const SAMPLE: Record<Dim, number[]> = { time: [0.25, 3], frequency: [55, 440, 1000], level: [0.5, 0.01], interval: [100, 702], index: [2] };
@@ -92,5 +92,34 @@ describe('projections', () => {
       expect(fy).toBeCloseTo(0.3, 9);
       expect(ux).toBeCloseTo(unwrapped(axis, m), 9);
     }
+  });
+});
+
+describe('labels', () => {
+  // What a plot shows: every labelled tick, each clear of the last by the spacing and none past the end (#31).
+  const shown = (ticks: ReturnType<typeof ticksOf>, px: number, along: 'x' | 'y') => {
+    const at = ticks.filter((t) => t.label).map((t) => ({ px: t.at * px, label: t.label }));
+    for (let i = 1; i < at.length; i++) expect(at[i]!.px - at[i - 1]!.px).toBeGreaterThanOrEqual(LABEL_SPACING[along]);
+    for (const l of at) expect(l.px + (along === 'x' ? labelWidth(l.label) : 13)).toBeLessThanOrEqual(px);
+    return at;
+  };
+
+  it("label a 1.79 s take one tick a 64 px at most, at a phone's 324 px and at 1440 px", () => {
+    const time = place({ dim: 'time', unit: 's' }, [0, 1.79]);
+    expect(shown(ticksOf(time, { px: 324, along: 'x' }), 324, 'x').length).toBeLessThanOrEqual(5);
+    expect(shown(ticksOf(time, { px: 1440, along: 'x' }), 1440, 'x').length).toBeLessThanOrEqual(22);
+    // the grid keeps its lines where a label is dropped
+    expect(ticksOf(time, { px: 324, along: 'x' }).length).toBe(ticksOf(time).length);
+  });
+
+  it("label a spectrum's octaves apart at 324 px, and its frequencies up a short plot", () => {
+    const hz = place({ dim: 'frequency', unit: 'Hz', log: true }, [20, 20000]);
+    expect(shown(ticksOf(hz, { px: 324, along: 'x' }), 324, 'x').length).toBeGreaterThanOrEqual(3);
+    expect(shown(ticksOf(hz, { px: 120, along: 'y' }), 120, 'y').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keep every label where there is room', () => {
+    const time = place({ dim: 'time', unit: 's' }, [0, 1.79]);
+    expect(ticksOf(time, { px: 4000, along: 'x' }).filter((t) => t.label).length).toBe(ticksOf(time).length);
   });
 });
