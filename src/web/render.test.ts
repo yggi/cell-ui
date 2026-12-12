@@ -4,7 +4,7 @@ import { PRESETS, harmonographSpec, rollSpec, tunerSpec, levelMeterSpec, lissajo
 import { spectrogramOf } from '../dsp/spectrogram';
 import { peakPyramid } from '../dsp/peaks';
 import { indexNotes } from '../dsp/notes';
-import { pitchHex } from '../dsp/pitch-colour';
+import { groupHex, pitchHex } from '../dsp/pitch-colour';
 import { noise } from '../dsp/signals';
 import { Renderer, pyramidOf, rgbOfCss, toneTable, type Ctx, type DrawArgs, type Take } from './render';
 import { functionTap } from './tap';
@@ -376,6 +376,25 @@ describe('the piano roll (#11)', () => {
     expect(c![1]! - e![1]!).toBeCloseTo(4 * row, 5);
     expect(c![3]).toBeCloseTo(row - 1, 5);
     expect(e![0]).toBeGreaterThan(c![0]!);
+  });
+  it('colours each note by its group, a note of none in the beam, each group its own hue (decision 008)', () => {
+    const r = new Renderer(rollSpec({ view: [0, 2], pitches: [59, 70], playhead: false, rows: false, colour: 'group' }));
+    const { ctx, calls } = recorder();
+    const grouped = indexNotes([
+      { start: 0, end: 1, pitch: 60, group: 0 },
+      { start: 0, end: 1, pitch: 62, group: 1 },
+      { start: 1, end: 2, pitch: 64, group: 0 },
+      { start: 1, end: 2, pitch: 65 },
+    ]);
+    r.draw(ctx, args({ sources: { notes: grouped }, width: 1000, height: 120 }));
+    const styles = calls.filter((c) => c.op === 'fillRect').map((c) => c.style);
+    expect(styles).toEqual([groupHex(0), groupHex(1), groupHex(0), LOOKS.amber!.tokens['--cell-ui-beam']]);
+  });
+  it('gives the first eight groups eight hues at least 30° apart', () => {
+    const hues = Array.from({ length: 8 }, (_, g) => (210 + g * 137.508) % 360).sort((a, b) => a - b);
+    const gaps = hues.map((h, i) => (i ? h - hues[i - 1]! : h + 360 - hues[hues.length - 1]!));
+    expect(Math.min(...gaps)).toBeGreaterThan(30);
+    expect(new Set(Array.from({ length: 8 }, (_, g) => groupHex(g))).size).toBe(8);
   });
   it('shades the black keys’ rows, five an octave', () => {
     const r = new Renderer(rollSpec({ view: [0, 2], pitches: [60, 71], playhead: false }));

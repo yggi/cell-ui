@@ -37,7 +37,8 @@
     /** A tap on the roll (not a drag): the app's to make an edit of. */
     onpick?: (pick: RollPick) => void;
     name?: (note: number) => string;
-    colour?: 'pitch' | 'beam';
+    /** By pitch, the look's beam, or by each note's `group` (decision 008). */
+    colour?: 'pitch' | 'beam' | 'group';
     look?: string;
     label?: string;
     overlay?: Snippet<[Geometry]>;

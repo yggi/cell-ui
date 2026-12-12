@@ -3,6 +3,7 @@
   // roll of a phrase, and one of 10,000 notes for the bound of #11, its draws timed.
   import { onDestroy } from 'svelte';
   import type { NoteEvent } from '../src/dsp/notes';
+  import { groupHex } from '../src/dsp/pitch-colour';
   import { LOOK_SAMPLES } from '../src/dsp/tuning';
   import type { Tap } from '../src/web/tap';
   import { Keys, Roll, Tuner, keysAcross, noteName, type RollPick } from '../src/widgets';
@@ -54,6 +55,12 @@
     pitch: p,
     velocity: 0.4 + 0.06 * i,
   }));
+  // the phrase as three parts, a melody over a bass and a held chord, coloured by part (decision 008)
+  const parts: NoteEvent[] = [
+    ...phrase.slice(0, 9).map((n) => ({ ...n, group: 0 })),
+    ...[48, 43, 45, 41].map((p, i) => ({ start: i, end: i + 0.9, pitch: p, group: 1 })),
+    ...[64, 67, 72].map((p) => ({ start: 0, end: 4, pitch: p - 12, velocity: 0.5, group: 2 })),
+  ];
   let picked = $state('nothing yet');
   const pick = (p: RollPick) =>
     (picked = p.note ? `${noteName(p.note.pitch)} at ${p.note.start.toFixed(2)} s (note ${p.index})` : `${noteName(p.pitch)} at ${p.time.toFixed(2)} s, no note`);
@@ -121,6 +128,10 @@
   <h2>Piano roll</h2>
   <div class="roll" data-shot="roll"><Roll notes={phrase} {playhead} onpick={pick} onpress={press} onrelease={release} duration={7} /></div>
   <div class="row"><span data-picked={picked}>Picked: {picked}</span></div>
+  <div class="roll" data-shot="roll-parts"><Roll notes={parts} colour="group" keys={false} label="Three parts, coloured by part" /></div>
+  <div class="row">
+    {#each ['melody', 'bass', 'chord'] as name, g (name)}<span><span class="swatch" style:background={groupHex(g)}></span> {name}</span>{/each}
+  </div>
   <div class="roll tall" data-shot="roll-10000"><Roll notes={many} bind:view={manyView} keys={false} onframe={drew} label="10,000 notes" /></div>
   <div class="row">
     <span class="cost" data-draws={draws} data-ms={drawMs.toFixed(2)}>
@@ -145,6 +156,13 @@
 </section>
 
 <style>
+  .swatch {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
   .tuner {
     height: 120px;
     max-width: 480px;

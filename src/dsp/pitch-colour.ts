@@ -65,6 +65,21 @@ export function hslRgb(hue: number, s: number, l: number): [number, number, numb
   return [f(0), f(8), f(4)];
 }
 
+/**
+ * `#rrggbb` for a group's colour (decision 008): the n-th of an app's parts, voices or tracks, each a hue the golden
+ * angle (137.5°) on from the last, from a blue, so any few neighbours are far apart and the colour of a group never
+ * depends on how many there are; at one saturation and lightness, so none outshines another.
+ */
+export function groupHex(group: number): string {
+  const hue = (((210 + Math.max(0, Math.floor(group)) * 137.508) % 360) + 360) % 360;
+  return (
+    '#' +
+    hslRgb(hue, 70, 62)
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
+
 /** `#rrggbb` for a pitch's colour. */
 export function pitchHex(midi: number, form: 'stepped' | 'smooth' = 'stepped'): string {
   const { hue, s, l } = pitchColour(midi, form);

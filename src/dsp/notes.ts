@@ -2,12 +2,16 @@
 // the notes in its view by a binary search rather than a pass over all of them, and a pointer finds the note under it.
 // Pure.
 
-/** A note: from `start` to `end` seconds at `pitch` (MIDI, C4 60), `velocity` 0 to 1 (1 where absent). */
+/**
+ * A note: from `start` to `end` seconds at `pitch` (MIDI, C4 60), `velocity` 0 to 1 (1 where absent), and the `group`
+ * it is of (an app's part, voice or track, 0, 1, 2 …), which a roll coloured by group draws it in (decision 008).
+ */
 export interface NoteEvent {
   readonly start: number;
   readonly end: number;
   readonly pitch: number;
   readonly velocity?: number;
+  readonly group?: number;
 }
 
 /** The notes by start, with the longest's length, so the notes still sounding at a time are found from a start before it. */

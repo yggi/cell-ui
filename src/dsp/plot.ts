@@ -24,8 +24,8 @@ export interface Layer {
   memory?: Memory;
   /** A third quantity, as brightness or colour. */
   z?: Axis;
-  /** How the layer is coloured (decision 003): by pitch where it yields frequency, else the look's beam. */
-  colour?: 'pitch' | 'ramp' | 'beam';
+  /** How the layer is coloured (decision 003): by pitch where it yields frequency, else the look's beam; a roll's notes by their group (decision 008). */
+  colour?: 'pitch' | 'ramp' | 'beam' | 'group';
 }
 
 export interface PlotSpec {
@@ -398,8 +398,8 @@ export interface RollOptions {
   /** The lowest and highest note shown, MIDI: a row each. */
   pitches?: [number, number];
   playhead?: boolean;
-  /** By pitch (the hub's colour), or the look's beam. */
-  colour?: 'pitch' | 'beam';
+  /** By pitch (the hub's colour), the look's beam, or by each note's group (`groupHex`, decision 008; a note of none in the beam). */
+  colour?: 'pitch' | 'beam' | 'group';
   /** The black keys' rows shaded. */
   rows?: boolean;
   /** `rects` a note's length; `dots` its onset. */
