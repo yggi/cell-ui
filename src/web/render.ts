@@ -8,7 +8,7 @@ import { Spectra } from '../dsp/fft';
 import { Ballistics, amplitudeOf } from '../dsp/level';
 import { peakColumns, peakPyramid, type PeakPyramid } from '../dsp/peaks';
 import { estimatePitch } from '../dsp/pitch';
-import { midiOf, pitchHex, pitchTable } from '../dsp/pitch-colour';
+import { groupHex, midiOf, pitchHex, pitchTable } from '../dsp/pitch-colour';
 import { check, type Layer, type PlotSpec } from '../dsp/plot';
 import { rampTable, rgbOf } from '../dsp/ramp';
 import { Forks, type ForkOptions } from '../dsp/forks';
@@ -181,6 +181,8 @@ interface LayerState {
   pitch?: { hz: number } | undefined;
   /** A roll's colour for each MIDI note, made once. */
   colours?: string[];
+  /** A roll's colour for each group, made as a group is first drawn. */
+  groups?: string[];
   /** A figure's: the forks, its memory (and p7's flash), its points this frame, where its beam was last. */
   forks?: Forks;
   figure?: Figure;
@@ -531,11 +533,14 @@ export class Renderer {
         }
         const colours = (s.colours ??= Array.from({ length: 128 }, (_, p) => pitchHex(p)));
         const byPitch = layer.colour === 'pitch';
+        const byGroup = layer.colour === 'group';
+        const groups = (s.groups ??= []);
         const gap = a.dpr;
         const dots = layer.mark === 'dots';
         if (!byPitch) ctx.fillStyle = t['--cell-ui-beam'];
         eachVisible(source, g.x.lo, g.x.hi, lo - 0.5, hi + 0.5, (_i, n) => {
           if (byPitch) ctx.fillStyle = colours[Math.max(0, Math.min(127, Math.round(n.pitch)))]!;
+          else if (byGroup) ctx.fillStyle = n.group === undefined ? t['--cell-ui-beam'] : (groups[n.group] ??= groupHex(n.group));
           ctx.globalAlpha = 0.35 + 0.65 * (n.velocity ?? 1);
           if (dots) {
             const [x, y] = this.pt(g, n.start, n.pitch);
