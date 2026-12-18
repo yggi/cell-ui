@@ -41,4 +41,20 @@ describe('the ui layer (decision 009)', () => {
     const hues = [...spectrum.matchAll(/hsl\(([\d.]+) /g)].map((m) => Number(m[1]));
     expect(hues).toEqual([...Array.from({ length: 12 }, (_, i) => pitchHue(i)), 360]);
   });
+
+  // a widget's own fallbacks (`--cell-ui-default-*`, `--cell-ui-look-*`) are set by it from a named token's
+  it('leaves no widget reading a --cell-ui-* token nobody names', () => {
+    const named = new Set<string>([...UI_TOKENS, ...TOKENS, ...Object.keys(KEY_TOKENS)]);
+    const root = join(import.meta.dirname, '..', 'src');
+    const all = (dir: string): string[] =>
+      readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? all(join(dir, e.name)) : /\.(ts|svelte|css)$/.test(e.name) ? [join(dir, e.name)] : [],
+      );
+    for (const f of [...all('widgets'), ...all('web')]) {
+      const text = readFileSync(join(root, f), 'utf8');
+      const own = new Set([...text.matchAll(/(--cell-ui-[\w-]+)\s*:/g), ...text.matchAll(/style:(--cell-ui-[\w-]+)/g)].map((m) => m[1]!));
+      for (const [, name] of text.matchAll(/(?:var\(|getPropertyValue\(`|')(--cell-ui-[\w-]+)/g))
+        if (!/^--cell-ui-(default|look)-/.test(name!)) expect(named.has(name!) || own.has(name!), `${f} reads ${name}`).toBe(true);
+    }
+  });
 });

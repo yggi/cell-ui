@@ -19,6 +19,7 @@
   --cell-ui-accent-soft: color-mix(in srgb, #f3f5f8 9%, transparent);
   --cell-ui-ok: #3ddc84;
   --cell-ui-look: #ffb224;
+  --cell-ui-cool: #5cc8ff;
   --cell-ui-danger: #ff6b5b;
   /* the twelve pitch classes' hues of the hub's pitch-colour v1, C to C, at one tone: the chromatic hairline's */
   --cell-ui-spectrum: linear-gradient(
@@ -74,6 +75,7 @@
   --cell-ui-accent-soft: color-mix(in srgb, #0a0b0d 7%, transparent);
   --cell-ui-ok: #11804a;
   --cell-ui-look: #a85f00;
+  --cell-ui-cool: #0a6fa8;
   --cell-ui-danger: #c22f1d;
   --cell-ui-shadow: 0 12px 40px rgb(10 11 13 / 18%);
 }
