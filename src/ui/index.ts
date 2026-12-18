@@ -18,6 +18,7 @@ export { default as Fader } from './Fader.svelte';
 export { default as Field } from './Field.svelte';
 export { default as Fit } from './Fit.svelte';
 export { default as Fold } from './Fold.svelte';
+export { default as Gauge } from './Gauge.svelte';
 export { default as Glyph } from './Glyph.svelte';
 export { default as Grid } from './Grid.svelte';
 export { default as Hairline } from './Hairline.svelte';
@@ -25,11 +26,15 @@ export { default as Head } from './Head.svelte';
 export { default as KeepButton } from './KeepButton.svelte';
 export { default as KeyList } from './KeyList.svelte';
 export { default as Knob } from './Knob.svelte';
+export { default as Lamp } from './Lamp.svelte';
+export { default as LedGrid } from './LedGrid.svelte';
+export { default as Matrix } from './Matrix.svelte';
 export { default as Meter } from './Meter.svelte';
 export { default as NoticeList } from './NoticeList.svelte';
 export { default as NumberField } from './NumberField.svelte';
 export { default as Palette } from './Palette.svelte';
 export { default as Pane } from './Pane.svelte';
+export { default as PatchIcon } from './PatchIcon.svelte';
 export { default as Pill } from './Pill.svelte';
 export { default as PlayButton } from './PlayButton.svelte';
 export { default as Popover } from './Popover.svelte';
@@ -42,6 +47,7 @@ export { default as Spinner } from './Spinner.svelte';
 export { default as Split } from './Split.svelte';
 export { default as Splitter } from './Splitter.svelte';
 export { default as Stack } from './Stack.svelte';
+export { default as StatusGrid } from './StatusGrid.svelte';
 export { default as Steps } from './Steps.svelte';
 export { default as Table } from './Table.svelte';
 export { default as TabList } from './TabList.svelte';
@@ -49,6 +55,7 @@ export { default as Tabs } from './Tabs.svelte';
 export { default as TagEditor } from './TagEditor.svelte';
 export { default as Toaster } from './Toaster.svelte';
 export { default as Toggle } from './Toggle.svelte';
+export { default as Transpose } from './Transpose.svelte';
 export { default as TreeEntry } from './TreeEntry.svelte';
 export { default as TreeView } from './TreeView.svelte';
 export { default as Waveicon } from './Waveicon.svelte';
@@ -67,4 +74,21 @@ export { space, type Space } from './space';
 export { typing } from './typing';
 export { UI_TOKENS, type UiToken } from './tokens';
 export type { Tone } from './tone';
-export type { ChoiceOption, ChooserItem, DeltaRow, Fact, PaneSize, PaletteCommand, SegmentedOption, Step, Tab, TableColumn, Take, TreeNode } from './types';
+export type {
+  ChoiceOption,
+  ChooserItem,
+  DeltaRow,
+  Fact,
+  MatrixAxis,
+  PaneSize,
+  PaletteCommand,
+  PatchIconSketch,
+  SegmentedOption,
+  StatusAction,
+  StatusItem,
+  Step,
+  Tab,
+  TableColumn,
+  Take,
+  TreeNode,
+} from './types';

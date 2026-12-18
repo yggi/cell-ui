@@ -68,3 +68,4 @@ export { FORKS_CATCH_UP, FRAME, Forks, QUIET, drift, forkAbove, justRatio, qOf, 
 export { CUT, FULL, MEMORY_SIDE, Phosphor, phosphorTable } from './phosphor';
 export * from './notes';
 export * from './tuning';
+export { FLOOR, ZONES, ageOfX, ageWord, dbAt, dbSaid, dbWord, heightOf, reach, ticksIn, xOfAge } from './levels';
