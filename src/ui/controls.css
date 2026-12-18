@@ -21,23 +21,8 @@
   --cell-ui-look: #ffb224;
   --cell-ui-cool: #5cc8ff;
   --cell-ui-danger: #ff6b5b;
-  /* the twelve pitch classes' hues of the hub's pitch-colour v1, C to C, at one tone: the chromatic hairline's */
-  --cell-ui-spectrum: linear-gradient(
-    90deg,
-    hsl(0 85% 62%),
-    hsl(15 85% 62%),
-    hsl(30 85% 62%),
-    hsl(42.5 85% 62%),
-    hsl(55 85% 62%),
-    hsl(120 85% 62%),
-    hsl(157.5 85% 62%),
-    hsl(195 85% 62%),
-    hsl(232.5 85% 62%),
-    hsl(270 85% 62%),
-    hsl(295 85% 62%),
-    hsl(320 85% 62%),
-    hsl(360 85% 62%)
-  );
+  /* the twelve pitch classes of the hub's pitch-colour v2 at the fourth octave, C to C: the chromatic hairline's */
+  --cell-ui-spectrum: linear-gradient(in oklab 90deg, #ff68a0, #ff735f, #ef8600, #c89f00, #98b300, #00c55b, #00bfa8, #00b9cf, #0eafff, #829eff, #b688ff, #ff41f7, #ff68a0);
   --cell-ui-shadow: 0 12px 40px rgb(0 0 0 / 55%);
   --cell-ui-radius: 4px;
   --cell-ui-ctl: 34px;
