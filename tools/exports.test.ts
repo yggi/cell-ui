@@ -8,8 +8,8 @@ const ROOT = join(import.meta.dirname, '..');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { exports: Record<string, Record<string, string>> };
 
 describe('the exports', () => {
-  it('name the three layers', () => {
-    expect(Object.keys(pkg.exports)).toEqual(['./dsp', './web', './widgets']);
+  it('name the four layers and the ui layer’s two sheets', () => {
+    expect(Object.keys(pkg.exports)).toEqual(['./dsp', './web', './widgets', './ui', './ui/controls.css', './ui/layout.css']);
   });
 
   it('point at files that exist', () => {
