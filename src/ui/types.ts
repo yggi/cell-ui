@@ -64,3 +64,44 @@ export interface TableColumn {
   /** Its heading for a reader alone: a column of marks or of actions. */
   readonly quiet?: boolean;
 }
+
+/** A row of a tree: its id (unique in the tree), the words type-ahead matches, its children when it is a branch. */
+export interface TreeNode<T = unknown> {
+  readonly id: string;
+  readonly label: string;
+  readonly data: T;
+  readonly children?: readonly TreeNode<T>[];
+}
+
+/** A thing the palette can do: go somewhere or run something. */
+export interface PaletteCommand {
+  readonly id: string;
+  readonly label: string;
+  readonly group: string;
+  readonly hint?: string;
+  readonly words?: string;
+  readonly run: () => void;
+}
+
+/** One thing to choose: its own name, what it belongs to (a heading), a line on it, and words to filter it by. */
+export interface ChooserItem {
+  readonly id: string;
+  readonly label: string;
+  readonly group: string;
+  /** A line under its name: what it is. */
+  readonly detail?: string;
+  /** Words it is filtered by, as chips (`bass`, `drums`); its group is one already. */
+  readonly tags?: readonly string[];
+}
+
+/** What a custom dialog's snippet gives back as it changes: its answer so far, whether it may be given, a note beside the buttons. */
+export type Take = (value: unknown, ready: boolean, note?: string) => void;
+
+/** A pane's width in px, kept by the app: its bounds, and what setting and resetting it does. */
+export interface PaneSize {
+  readonly current: number;
+  readonly min: number;
+  readonly max: number;
+  set(px: number): void;
+  reset(): void;
+}
