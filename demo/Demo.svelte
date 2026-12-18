@@ -12,6 +12,7 @@
   import type { Clip, TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
   import KeysDemo from './KeysDemo.svelte';
+  import UiDemo from './UiDemo.svelte';
 
   const RATE = 48000;
   // A struck tone every 1.6 s, decaying, over a little noise: something for the trigger to catch.
@@ -397,6 +398,7 @@
   </section>
 
   <KeysDemo />
+  <UiDemo />
 </main>
 
 <style>
