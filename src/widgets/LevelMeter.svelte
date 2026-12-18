@@ -18,21 +18,21 @@
   interface Props {
     tap: Tap;
     /** dB added before the meter (and the take): −24 to +24. */
-    gain?: number;
+    gain?: number | undefined;
     /** The level a take starts at, dBFS. */
-    trigger?: number;
+    trigger?: number | undefined;
     /** How long below the trigger ends a take, ms. */
-    release?: number;
+    release?: number | undefined;
     /** The app's take: lit by state. */
-    state?: TakeState;
+    state?: TakeState | undefined;
     /** Whether the app is recording or only previewing. */
-    armed?: boolean;
+    armed?: boolean | undefined;
     /** A clip, latched until pressed or set back to null: the input's own, or the gain's only. */
-    clip?: Clip;
-    floor?: number;
-    look?: string;
-    label?: string;
-    onframe?: (ms: number) => void;
+    clip?: Clip | undefined;
+    floor?: number | undefined;
+    look?: string | undefined;
+    label?: string | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let {

@@ -26,15 +26,15 @@
     steps: readonly { readonly by: number; readonly label: string }[];
     name: (semitones: number) => string;
     label: string;
-    min?: number;
-    max?: number;
-    compact?: boolean;
-    down?: string;
-    up?: string;
-    stepsLabel?: string;
-    semitonesLabel?: string;
+    min?: number | undefined;
+    max?: number | undefined;
+    compact?: boolean | undefined;
+    down?: string | undefined;
+    up?: string | undefined;
+    stepsLabel?: string | undefined;
+    semitonesLabel?: string | undefined;
     /** The figure's name for a reader. */
-    inSemitones?: (label: string) => string;
+    inSemitones?: ((label: string) => string) | undefined;
   } = $props();
 
   const set = (v: number) => onchange(Math.max(min, Math.min(max, Math.round(v))));

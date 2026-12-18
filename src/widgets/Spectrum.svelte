@@ -10,21 +10,21 @@
   interface Props {
     tap: Tap;
     /** `polar` draws a wheel: frequency round, level out. */
-    coords?: 'cartesian' | 'polar';
-    mark?: 'area' | 'line';
+    coords?: 'cartesian' | 'polar' | undefined;
+    mark?: 'area' | 'line' | undefined;
     /** Every octave folded onto one. */
-    fold12?: boolean;
-    hold?: boolean;
+    fold12?: boolean | undefined;
+    hold?: boolean | undefined;
     /** A needle at the pitch found. */
-    pitch?: boolean;
+    pitch?: boolean | undefined;
     /** The transform's size, samples. */
-    size?: number;
-    floor?: number;
-    look?: string;
+    size?: number | undefined;
+    floor?: number | undefined;
+    look?: string | undefined;
     /** Frames a second, at most. */
-    fps?: number;
-    label?: string;
-    onframe?: (ms: number) => void;
+    fps?: number | undefined;
+    label?: string | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let {

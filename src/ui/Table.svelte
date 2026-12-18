@@ -28,13 +28,13 @@
     /** What the table is, for a reader. */
     label: string;
     /** The row chosen, by its key; rows are chosen only where `onselect` is given. */
-    selected?: string | null;
+    selected?: string | null | undefined;
     onselect?: ((key: string) => void) | undefined;
     /** Said in place of the rows when there are none. */
     empty?: string | undefined;
     /** A row's group heading, where it starts one. */
     group?: ((r: R, i: number) => string | undefined) | undefined;
-    compact?: boolean;
+    compact?: boolean | undefined;
   } = $props();
 
   let body = $state<HTMLTableSectionElement>();

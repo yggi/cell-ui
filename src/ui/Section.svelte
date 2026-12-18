@@ -22,19 +22,19 @@
     ...rest
   }: {
     title: string;
-    level?: 2 | 3 | 4;
+    level?: 2 | 3 | 4 | undefined;
     count?: number | undefined;
     /** A word on how it stands, beside the title (a Pill, a verdict). */
-    status?: Snippet;
+    status?: Snippet | undefined;
     /** What it can do, at the head's right. */
-    actions?: Snippet;
-    children?: Snippet;
+    actions?: Snippet | undefined;
+    children?: Snippet | undefined;
     /** Whether it folds to its head, its title the button. */
-    folds?: boolean;
-    open?: boolean;
+    folds?: boolean | undefined;
+    open?: boolean | undefined;
     /** What it holds in a line, said in its head while it is folded. */
     summary?: string | undefined;
-    class?: string;
+    class?: string | undefined;
   } & HTMLAttributes<HTMLElement> = $props();
   const heading = $derived(`h${level}`);
   const shut = $derived(folds && !open);

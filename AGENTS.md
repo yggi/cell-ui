@@ -17,7 +17,7 @@ cell-ui is the family's shared views and components, Svelte 5, complementing [we
 
 ## Rules
 
-Enforced: the purity of `src/dsp/`; the ui layer's imports and tokens (`tools/ui.test.ts`); every export pointing at a file (`tools/exports.test.ts`); Prettier owns whitespace; `tools/docs.test.ts` holds every docs page in `docs/INDEX.md`, every relative link resolving, every decision in `docs/MEMORY.md`.
+Enforced: the purity of `src/dsp/`; the source typechecking with `exactOptionalPropertyTypes`, as a consumer compiling it may (Jambot does), so an optional prop takes `undefined` too; the ui layer's imports and tokens (`tools/ui.test.ts`); every export pointing at a file (`tools/exports.test.ts`); Prettier owns whitespace; `tools/docs.test.ts` holds every docs page in `docs/INDEX.md`, every relative link resolving, every decision in `docs/MEMORY.md`.
 
 Judgment (nothing checks these; you do):
 

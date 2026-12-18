@@ -14,9 +14,9 @@
     from: number;
     to: number;
     /** How long the ramp up at `from` is, in the axis's unit. */
-    rampIn?: number;
+    rampIn?: number | undefined;
     /** How long the ramp down to `to` is. */
-    rampOut?: number;
+    rampOut?: number | undefined;
   }
 
   let { g, from, to, rampIn = 0, rampOut = 0 }: Props = $props();

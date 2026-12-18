@@ -11,12 +11,12 @@
     x: number;
     y: number;
     label: string;
-    readout?: string;
+    readout?: string | undefined;
     /** Its own colour, in place of the accent. */
-    tint?: string;
-    onpress?: () => void;
+    tint?: string | undefined;
+    onpress?: (() => void) | undefined;
     onmove: (to: { x?: number; y?: number }) => void;
-    onlift?: () => void;
+    onlift?: (() => void) | undefined;
   }
 
   let { x, y, label, readout, tint, onpress, onmove, onlift }: Props = $props();

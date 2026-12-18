@@ -22,9 +22,9 @@
     /** What it is, for a reader. */
     label: string;
     /** In the corner above the row heads. */
-    corner?: Snippet;
+    corner?: Snippet | undefined;
     /** A row's head drawn by the view, in place of its words. */
-    rowHead?: Snippet<[MatrixAxis]>;
+    rowHead?: Snippet<[MatrixAxis]> | undefined;
   } = $props();
 </script>
 

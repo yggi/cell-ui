@@ -20,8 +20,8 @@
     label: string;
     options: readonly ChoiceOption<V>[];
     value: V;
-    place?: 'up' | 'down';
-    title?: string;
+    place?: 'up' | 'down' | undefined;
+    title?: string | undefined;
     /** A choice made, as `value` changes. */
     onchange?: ((v: V) => void) | undefined;
   } = $props();

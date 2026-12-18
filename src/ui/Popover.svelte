@@ -23,13 +23,13 @@
   }: {
     /** What the menu is: its button's name and the menu's. */
     label: string;
-    open?: boolean;
-    place?: 'up' | 'down';
-    width?: string;
-    title?: string;
+    open?: boolean | undefined;
+    place?: 'up' | 'down' | undefined;
+    width?: string | undefined;
+    title?: string | undefined;
     /** For a button that is also a switch's state. */
-    pressed?: boolean;
-    class?: string;
+    pressed?: boolean | undefined;
+    class?: string | undefined;
     button: Snippet;
     children: Snippet;
   } = $props();

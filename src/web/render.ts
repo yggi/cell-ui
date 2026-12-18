@@ -89,8 +89,8 @@ interface Img {
   h: number;
   /** What it is an image of: a spectrogram's levels, or the waterfall's size. */
   of: unknown;
-  surface?: Surface;
-  pixels?: ImageData;
+  surface?: Surface | undefined;
+  pixels?: ImageData | undefined;
   /** Columns coloured so far (a spectrogram's). */
   coloured: number;
 }
@@ -198,10 +198,10 @@ interface Figure {
   bucket: Uint8Array;
   mem: Float32Array;
   /** Where the beam ended last frame, device px and memory px; none when the figure starts over. */
-  head?: [number, number];
-  memHead?: [number, number];
-  surface?: Surface;
-  pixels?: ImageData;
+  head?: [number, number] | undefined;
+  memHead?: [number, number] | undefined;
+  surface?: Surface | undefined;
+  pixels?: ImageData | undefined;
   tables?: { key: string; glow: Uint8ClampedArray; flash?: Uint8ClampedArray };
 }
 

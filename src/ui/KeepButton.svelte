@@ -14,11 +14,11 @@
     onclick,
     children,
   }: {
-    tone?: 'new' | 'change' | 'danger';
-    disabled?: boolean;
-    title?: string;
+    tone?: 'new' | 'change' | 'danger' | undefined;
+    disabled?: boolean | undefined;
+    title?: string | undefined;
     /** Its name where its words are short. */
-    label?: string;
+    label?: string | undefined;
     onclick: () => void;
     children: Snippet;
   } = $props();

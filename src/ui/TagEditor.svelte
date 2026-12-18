@@ -20,16 +20,16 @@
   }: {
     tags: readonly string[];
     /** Tags offered as you type, with how many carry each, the most first. */
-    known?: readonly (readonly [string, number])[];
+    known?: readonly (readonly [string, number])[] | undefined;
     onchange: (tags: readonly string[]) => void;
-    href?: (tag: string) => string;
-    normalize?: (typed: string) => string;
-    disabled?: boolean;
-    label?: string;
-    add?: string;
-    placeholder?: (count: number) => string;
-    takeOff?: (tag: string) => string;
-    every?: (tag: string) => string;
+    href?: ((tag: string) => string) | undefined;
+    normalize?: ((typed: string) => string) | undefined;
+    disabled?: boolean | undefined;
+    label?: string | undefined;
+    add?: string | undefined;
+    placeholder?: ((count: number) => string) | undefined;
+    takeOff?: ((tag: string) => string) | undefined;
+    every?: ((tag: string) => string) | undefined;
   } = $props();
   let typed = $state('');
   const offered = $derived(known.filter(([t]) => !tags.includes(t)).slice(0, 50));

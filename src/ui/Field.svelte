@@ -18,12 +18,12 @@
     /** What it stands at, beside its name. */
     value?: string | undefined;
     /** It differs from what is kept: a dot says so. */
-    changed?: boolean;
+    changed?: boolean | undefined;
     /** Several controls under one name: a group, not a label. */
-    group?: boolean;
+    group?: boolean | undefined;
     /** Grid columns it takes in a grid of fields. */
     span?: number | undefined;
-    toggle?: Snippet;
+    toggle?: Snippet | undefined;
     children: Snippet;
   } = $props();
 </script>

@@ -17,8 +17,8 @@
     label: string;
     text?: string | undefined;
     tone?: Extract<Tone, 'look' | 'warn'> | undefined;
-    progress?: boolean;
-    thin?: boolean;
+    progress?: boolean | undefined;
+    thin?: boolean | undefined;
   } = $props();
   const share = $derived(Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0)));
   const shown = $derived(value > 1 ? 'warn' : tone);

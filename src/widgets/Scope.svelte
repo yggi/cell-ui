@@ -7,16 +7,16 @@
   interface Props {
     tap: Tap;
     /** How long the screen is, ms. */
-    ms?: number;
-    triggered?: boolean;
+    ms?: number | undefined;
+    triggered?: boolean | undefined;
     /** The afterglow's τ, ms; 0 for none. */
-    tau?: number;
-    channel?: number;
-    look?: string;
+    tau?: number | undefined;
+    channel?: number | undefined;
+    look?: string | undefined;
     /** Frames a second, at most. */
-    fps?: number;
-    label?: string;
-    onframe?: (ms: number) => void;
+    fps?: number | undefined;
+    label?: string | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let { tap, ms = 10, triggered = true, tau = 120, channel = 0, look = 'amber', fps = 30, label = 'Oscilloscope', onframe }: Props = $props();

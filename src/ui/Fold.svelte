@@ -24,11 +24,11 @@
     title: string;
     /** What it is, faint after the title; the first to go as the line narrows past its facts. */
     sub?: string | undefined;
-    open?: boolean;
+    open?: boolean | undefined;
     /** Seen, not kept: drawn dashed. */
-    fresh?: boolean;
+    fresh?: boolean | undefined;
     /** Kept, not here: its line greyed. */
-    dim?: boolean;
+    dim?: boolean | undefined;
     /** Its name for a reader, where the title alone would not say it. */
     label?: string | undefined;
     picture?: Snippet | undefined;

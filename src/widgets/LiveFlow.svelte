@@ -42,29 +42,29 @@
   }: {
     source?: Tap | undefined;
     /** dB applied to what is drawn and metered: the recorder's gain. */
-    gain?: number;
+    gain?: number | undefined;
     history?: FlowHistory | undefined;
     /** The history's span, seconds: its left edge. */
     seconds: number;
-    spans?: readonly FlowSpan[];
+    spans?: readonly FlowSpan[] | undefined;
     /** The keep area: slices let go by the history that stay in view, oldest first. */
-    kept?: readonly FlowKept[];
+    kept?: readonly FlowKept[] | undefined;
     /** The history held still: nothing goes into it. */
-    paused?: boolean;
+    paused?: boolean | undefined;
     /** Seconds ago a take under way began: shaded to now. */
     writing?: number | undefined;
     /** The trigger, dBFS, or null for none; dragged on its line. */
-    trigger?: number | null;
-    range?: readonly [number, number];
-    clip?: Clip;
+    trigger?: number | null | undefined;
+    range?: readonly [number, number] | undefined;
+    clip?: Clip | undefined;
     /** The meter's level now, dBFS after the gain. */
-    level?: number;
-    scopeMs?: number;
+    level?: number | undefined;
+    scopeMs?: number | undefined;
     /** Small: no labels, no meter's words, nothing to drag. */
-    compact?: boolean;
+    compact?: boolean | undefined;
     label: string;
-    words?: FlowWords;
-    onchoose?: (key: string | number) => void;
+    words?: FlowWords | undefined;
+    onchoose?: ((key: string | number) => void) | undefined;
   } = $props();
 
   let box = $state<HTMLDivElement>();

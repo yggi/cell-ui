@@ -16,21 +16,21 @@
     spec: PlotSpec;
     sources: Record<string, Source>;
     /** Redrawn every frame of the loop at most this often (ms); `live: false` redraws only when a prop changes. */
-    every?: number;
-    live?: boolean;
+    every?: number | undefined;
+    live?: boolean | undefined;
     /** What a screen reader hears for the picture. */
     label: string;
     /** Anything an app lays over the picture (handles, a selection), given the frame's geometry in CSS pixels. */
-    overlay?: Snippet<[Geometry]>;
+    overlay?: Snippet<[Geometry]> | undefined;
     /** Called with each frame's drawing time, ms: what the demo shows under a view. */
-    onframe?: (ms: number) => void;
+    onframe?: ((ms: number) => void) | undefined;
     /**
      * Who blooms the beam where the look glows (decision 003): the renderer's passes (`stroke`), the compositor's
      * glow round the canvas (`css`), none, or `auto`: 30 frames each way on mount, keeping the one cheaper on the main thread.
      */
-    bloom?: 'auto' | 'stroke' | 'css' | 'none';
+    bloom?: 'auto' | 'stroke' | 'css' | 'none' | undefined;
     /** Gives the renderer, for a readout of what it keeps (the harmonograph's forks). */
-    onrenderer?: (r: Renderer) => void;
+    onrenderer?: ((r: Renderer) => void) | undefined;
   }
 
   let { spec, sources, every = 0, live = true, label, overlay, onframe, bloom = 'auto', onrenderer }: Props = $props();

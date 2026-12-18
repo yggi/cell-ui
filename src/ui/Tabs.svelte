@@ -22,7 +22,7 @@
     /** What the tabs are, for a reader. */
     label: string;
     /** The pane's height: fixed, so choosing a tab never moves what is around it. */
-    height?: string;
+    height?: string | undefined;
     /** Called with a tab's id when it is chosen. */
     onchange?: ((id: string) => void) | undefined;
     /** Drawn at the tab row's end. */

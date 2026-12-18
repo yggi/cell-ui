@@ -22,30 +22,30 @@
   interface Props {
     notes: readonly NoteEvent[];
     /** The seconds shown; all the notes by default. */
-    view?: [number, number];
+    view?: [number, number] | undefined;
     /** The lowest and highest row shown, MIDI; the notes' own by default, at least an octave. */
-    pitches?: [number, number];
+    pitches?: [number, number] | undefined;
     /** How long the piece is, s: the notes' last end by default. */
-    duration?: number;
+    duration?: number | undefined;
     /** Where playback is, s. */
-    playhead?: number;
+    playhead?: number | undefined;
     /** The keys beside the rows. */
-    keys?: boolean;
+    keys?: boolean | undefined;
     /** Rows sounding now, from elsewhere: lit full on the keys. */
-    sounding?: ReadonlySet<number>;
+    sounding?: ReadonlySet<number> | undefined;
     /** Rows to read (the notes coming): lit faintly on the keys. */
-    shown?: ReadonlySet<number>;
+    shown?: ReadonlySet<number> | undefined;
     /** A key struck or let go (decision 011); without it the keys only light. */
-    onnote?: (e: Struck) => void;
+    onnote?: ((e: Struck) => void) | undefined;
     /** A tap on the roll (not a drag): the app's to make an edit of. */
-    onpick?: (pick: RollPick) => void;
-    name?: (note: number) => string;
+    onpick?: ((pick: RollPick) => void) | undefined;
+    name?: ((note: number) => string) | undefined;
     /** By pitch, the look's beam, or by each note's `group` (decision 008). */
-    colour?: 'pitch' | 'beam' | 'group';
-    look?: string;
-    label?: string;
-    overlay?: Snippet<[Geometry]>;
-    onframe?: (ms: number) => void;
+    colour?: 'pitch' | 'beam' | 'group' | undefined;
+    look?: string | undefined;
+    label?: string | undefined;
+    overlay?: Snippet<[Geometry]> | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let {

@@ -24,15 +24,15 @@
     /** A line on what it is, under the rest, cut to a line until hovered or focused. */
     about?: string | undefined;
     /** The label on a line of its own under the title and the actions. */
-    below?: boolean;
-    compact?: boolean;
+    below?: boolean | undefined;
+    compact?: boolean | undefined;
     picture?: Snippet | undefined;
     /** How it stands, before the actions. */
     end?: Snippet | undefined;
     actions?: Snippet | undefined;
     /** Its label. */
     children?: Snippet | undefined;
-    class?: string;
+    class?: string | undefined;
   } & HTMLAttributes<HTMLElement> = $props();
 </script>
 

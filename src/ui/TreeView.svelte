@@ -27,15 +27,15 @@
     toggle: (node: TreeNode<T>) => void;
     onactivate: (node: TreeNode<T>) => void;
     /** Whether a row is the one open; the same page may stand in several places. */
-    selected?: (node: TreeNode<T>) => boolean;
+    selected?: ((node: TreeNode<T>) => boolean) | undefined;
     row: Snippet<[TreeNode<T>, { depth: number; open: boolean }]>;
     /** What a row carries when dragged, if it can be. */
     dragData?: (node: TreeNode<T>) => string | undefined;
     /** Whether a row takes what is dropped on it (a crate, a bundle). */
-    canDrop?: (node: TreeNode<T>) => boolean;
-    ondropData?: (node: TreeNode<T>, data: string) => void;
+    canDrop?: ((node: TreeNode<T>) => boolean) | undefined;
+    ondropData?: ((node: TreeNode<T>, data: string) => void) | undefined;
     /** The type a row's data is dragged as, and the only one a drop takes: an app's own (`text/x-…`). */
-    dragType?: string;
+    dragType?: string | undefined;
   } = $props();
 
   function carry(e: DragEvent, data: string): void {

@@ -18,14 +18,14 @@
     onstop,
   }: {
     playing: boolean;
-    busy?: boolean;
-    disabled?: boolean;
-    kind?: 'play' | 'record';
-    primary?: boolean;
+    busy?: boolean | undefined;
+    disabled?: boolean | undefined;
+    kind?: 'play' | 'record' | undefined;
+    primary?: boolean | undefined;
     /** The glyph alone, its word the accessible name. */
-    iconOnly?: boolean;
-    label?: string;
-    stopLabel?: string;
+    iconOnly?: boolean | undefined;
+    label?: string | undefined;
+    stopLabel?: string | undefined;
     title?: string | undefined;
     onplay: () => void;
     onstop: () => void;

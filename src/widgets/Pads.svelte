@@ -31,7 +31,7 @@
     /** Notes sounding from elsewhere, lit as the pads held here are. */
     sounding?: ReadonlySet<number> | undefined;
     /** Struck by how low on a pad (`along`), or every pad at this velocity. */
-    velocity?: Strike;
+    velocity?: Strike | undefined;
     onnote?: ((e: Struck) => void) | undefined;
     /** A pad lit, as CSS takes a colour; the accent by default. */
     tint?: string | undefined;

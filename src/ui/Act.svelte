@@ -23,9 +23,9 @@
     /** Where it opens; without it, a button that runs `onclick`. */
     href?: string | undefined;
     onclick?: (() => unknown) | undefined;
-    disabled?: boolean;
+    disabled?: boolean | undefined;
     title?: string | undefined;
-    class?: string;
+    class?: string | undefined;
   } = $props();
 </script>
 

@@ -15,10 +15,10 @@
   }: {
     dialogs: Dialogs;
     /** Draws a dialog of the app's own kind (`dialogs.custom`), and calls `take` as its answer changes. */
-    custom?: Snippet<[CustomOptions, Take]>;
-    cancel?: string;
-    confirm?: string;
-    more?: (n: number) => string;
+    custom?: Snippet<[CustomOptions, Take]> | undefined;
+    cancel?: string | undefined;
+    confirm?: string | undefined;
+    more?: ((n: number) => string) | undefined;
   } = $props();
   const uid = $props.id();
 

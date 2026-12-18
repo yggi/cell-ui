@@ -29,16 +29,16 @@
     /** What is chosen: the button's name and the menu's. */
     label: string;
     /** Ids shown first, under `suggestedLabel`, where nothing is searched or filtered. */
-    suggested?: readonly string[];
-    suggestedLabel?: string;
-    empty?: string;
-    search?: string;
-    nothing?: string;
+    suggested?: readonly string[] | undefined;
+    suggestedLabel?: string | undefined;
+    empty?: string | undefined;
+    search?: string | undefined;
+    nothing?: string | undefined;
     /** The filters' group's name, and the filter that shows every item. */
-    filters?: string;
-    all?: string;
-    compact?: boolean;
-    title?: string;
+    filters?: string | undefined;
+    all?: string | undefined;
+    compact?: boolean | undefined;
+    title?: string | undefined;
   } = $props();
 
   let open = $state(false);

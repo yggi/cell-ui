@@ -19,18 +19,18 @@
   }: {
     commands: readonly PaletteCommand[];
     /** Shown first while nothing is typed. */
-    recent?: readonly PaletteCommand[];
+    recent?: readonly PaletteCommand[] | undefined;
     /** More found for the words typed, after the commands that match: an app's own, already narrowed and capped. */
-    search?: (words: readonly string[], hit: (c: PaletteCommand) => boolean) => readonly PaletteCommand[];
-    open?: boolean;
-    label?: string;
-    placeholder?: string;
-    none?: string;
-    keys?: { readonly move: string; readonly go: string; readonly close: string };
+    search?: ((words: readonly string[], hit: (c: PaletteCommand) => boolean) => readonly PaletteCommand[]) | undefined;
+    open?: boolean | undefined;
+    label?: string | undefined;
+    placeholder?: string | undefined;
+    none?: string | undefined;
+    keys?: { readonly move: string; readonly go: string; readonly close: string } | undefined;
     /** The most listed at once; the rest are counted, found by typing more. */
-    most?: number;
+    most?: number | undefined;
     /** What is said of the ones not listed. */
-    more?: (n: number) => string;
+    more?: ((n: number) => string) | undefined;
   } = $props();
 
   const uid = $props.id();
