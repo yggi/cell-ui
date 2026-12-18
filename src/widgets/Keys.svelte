@@ -1,77 +1,109 @@
 <!--
-  Piano keys (yggi/cell-ui#10), one component for a playing keyboard and a roll's keys. Adapted from yggi/cell-studio
-  src/ui/PianoKeys.svelte and src/ui/RollKeys.svelte @ c9da3f3, themselves from yggi/jambot
-  apps/web/src/components/Keyboard.svelte @ 8cdb6b8. Each key is a button named by its note, placed where the app
-  says (`keysAcross` from webmidi's layout, `keysDown` for a roll's rows); a finger holds a key until it lifts, a
-  finger each, so chords play on a phone; velocity from how far along the key it is struck, or fixed. A key lights in
-  its pitch's colour while held from anywhere (`held`), and one held here is ringed besides; a dot marks a key the app
-  marks (a scale's). The keys are one tab stop, the arrows move along them, Enter or Space holds the one focused.
+  Piano keys (decision 011): one keyboard for every app, to play and to read. Adapted from yggi/cell-ui's own Keys
+  (#10, from yggi/cell-studio src/ui/PianoKeys.svelte and RollKeys.svelte @ c9da3f3, themselves from yggi/jambot
+  apps/web/src/components/Keyboard.svelte @ 8cdb6b8), yggi/cell-universe src/ui/Keyboard.svelte @ d3fd386 (its
+  decision 178) and yggi/webmidi src/ui/panels/Keys.svelte @ v0.18.0. A span (`low` to `high`) it places itself, as
+  many whole octaves as fit before a white key is narrower than a finger (28 px for a mouse, 44 on touch) unless
+  `fit` is off, moved by octaves on its own switcher; or `keys` the app places (webmidi's layout, a roll's rows down).
+  Played on the surface's core (`ui/surface.svelte.ts`): a finger each, a finger sliding plays each key it crosses,
+  struck lower louder (a black key measured on its own length), two fingers on one key until the last lifts. Two
+  things are drawn apart: `shown`, notes to read, lit faintly; and what sounds, the keys held here and `sounding`
+  from elsewhere, lit full, each in its pitch's colour (the hub's pitch-colour v1); a key held here ringed besides, a
+  `marked` key dotted. One tab stop, the arrows along the keys, Enter or Space strikes. It says what is struck and let
+  go (`onnote`) and plays nothing; without `onnote` it is only read.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { pitchHex } from '../dsp/pitch-colour';
+  import Glyph from '../ui/Glyph.svelte';
+  import { Touches, type Struck, type Strike } from '../ui/surface.svelte';
   import { KEY_TOKENS } from '../web/tokens';
-  import { Fingers, velocityAt } from './keys/fingers';
-  import { noteName, roveTo, type KeyPlace } from './keys/place';
+  import { fitSpan, KEY_MIN, keyboardLayout, keysAcross, noteName, roveTo, shiftSpan, type KeyPlace, type Span } from './keys/place';
 
   interface Props {
-    keys: readonly KeyPlace[];
+    /** The span wanted, C to C, where the app places no `keys`: shown whole where it fits, else its middle octaves. */
+    low?: number;
+    high?: number;
+    /** Whether a span shrinks to whole octaves to keep its keys a finger wide; off, it fills its width as given. */
+    fit?: boolean;
+    /** Octaves the span is moved by, within MIDI's notes. */
+    shift?: number;
+    /** Whether the octave switcher is drawn. */
+    switcher?: boolean;
+    /** Keys the app places (`keysAcross`, `keysDown`), in place of a span. */
+    keys?: readonly KeyPlace[];
     /** `across`: a playing keyboard, its black keys short; `down`: a roll's keys, one a row, every key full length. */
     direction?: 'across' | 'down';
-    /** The notes sounding now, from any source (MIDI in, the band, these keys): lit. */
-    held?: ReadonlySet<number>;
+    /** Notes to read (a score playing elsewhere, a chord to find): lit faintly. */
+    shown?: ReadonlySet<number> | undefined;
+    /** Notes sounding from elsewhere (MIDI in, a sequence): lit as the keys held here are. */
+    sounding?: ReadonlySet<number> | undefined;
     /** The keys marked with a dot (a scale's), or none. */
-    marked?: ReadonlySet<number> | null;
-    /** From how far along a key it is struck (`along`), or every key at this velocity. */
-    velocity?: 'along' | number;
-    /** A key pressed and let go; without them the keys only light. */
-    onpress?: (note: number, velocity: number) => void;
-    onrelease?: (note: number) => void;
+    marked?: ReadonlySet<number> | null | undefined;
+    /** Struck by how far along a key (`along`), or every key at this velocity. */
+    velocity?: Strike;
+    /** A key struck (`on`) or let go, and how hard. */
+    onnote?: ((e: Struck) => void) | undefined;
     /** A key's name, what a screen reader says and a key shows: the app's, with its theory; sharps by default. */
     name?: (note: number) => string;
-    /** A key's colour lit: the hub's pitch colour by default (C4 to B4 full). */
+    /** A key's colour lit: the hub's pitch colour by default. */
     colourOf?: (note: number) => string;
+    /** The ring round a key held here, as CSS takes a colour; `--cell-ui-key-held` by default. */
+    tint?: string | undefined;
+    /** The keys' height, as CSS takes it; the room given by default. */
+    height?: string | undefined;
     /** The group's name for a screen reader. */
     label?: string;
+    /** The switcher's words. */
+    words?: { octave?: string; down?: string; up?: string };
   }
 
   let {
+    low = 48,
+    high = 72,
+    fit = true,
+    shift = $bindable(0),
+    switcher = false,
     keys,
     direction = 'across',
-    held = new Set(),
+    shown,
+    sounding,
     marked = null,
     velocity = 'along',
-    onpress,
-    onrelease,
+    onnote,
     name = noteName,
     colourOf = (n) => pitchHex(n),
+    tint,
+    height,
     label = 'Keys',
+    words = {},
   }: Props = $props();
 
-  // the notes held here (ringed), as the fingers say
-  let mine = $state<ReadonlySet<number>>(new Set());
-  const fingers = new Fingers({
-    press: (n, v) => {
-      onpress?.(n, v);
-      mine = fingers.notes;
-    },
-    release: (n) => {
-      onrelease?.(n);
-      mine = fingers.notes;
-    },
+  const coarse = new MediaQuery('(pointer: coarse)');
+  let width = $state(0);
+  const wanted = $derived<Span>(shiftSpan({ low, high }, shift));
+  const span = $derived(fit ? fitSpan(wanted, width, coarse.current ? KEY_MIN.coarse : KEY_MIN.fine) : wanted);
+  const placed = $derived(keys ?? keysAcross(keyboardLayout(span.low, span.high)));
+
+  const touches = new Touches(
+    () => onnote,
+    () => velocity,
+  );
+  // the keys changing, or the keys going, lets every note held here go
+  $effect(() => {
+    void placed;
+    return touches.letGo;
   });
-  onDestroy(() => fingers.releaseAll());
 
   const across = $derived(direction === 'across');
-  const whites = $derived(keys.filter((k) => !k.black).length);
+  const whites = $derived(placed.filter((k) => !k.black).length);
   // one tab stop: the key last focused, else middle C or the nearest
   let stop = $state<number | null>(null);
-  const notes = $derived(keys.map((k) => k.note));
+  const notes = $derived(placed.map((k) => k.note));
   const tabStop = $derived(stop !== null && notes.includes(stop) ? stop : notes.reduce((a, n) => (Math.abs(n - 60) < Math.abs(a - 60) ? n : a), notes[0] ?? 60));
   let board: HTMLDivElement | undefined = $state();
 
   function rove(e: KeyboardEvent, note: number): boolean {
-    // across, the arrows go by pitch, left lower; down, by row, the first at the top
     const to = roveTo(notes, note, e.key);
     if (to === null) return false;
     e.preventDefault();
@@ -80,82 +112,119 @@
     return true;
   }
 
-  function down(e: PointerEvent, note: number) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const v = velocity !== 'along' ? velocity : across ? velocityAt(e.clientY - r.top, r.height) : velocityAt(e.clientX - r.left, r.width);
-    fingers.down(e, note, v);
-  }
-  const fixed = $derived(velocity === 'along' ? 100 : velocity);
+  const isOn = (n: number) => touches.holds(n) || !!sounding?.has(n);
   const shows = (k: KeyPlace) => k.label ?? (!across || ((k.note % 12) + 12) % 12 === 0 ? name(k.note) : '');
+  const C = (n: number) => `C${Math.floor(n / 12) - 1}`;
   const defaults = Object.entries(KEY_TOKENS)
     .map(([t, v]) => `${t.replace('--cell-ui-', '--cell-ui-default-')}: ${v}`)
     .join('; ');
 </script>
 
-<!-- (a pointer whose key went from under it, or the tab changed, lifts where the window hears it) -->
-<svelte:window onblur={() => fingers.releaseAll()} onpointerup={(e) => fingers.up(e)} onpointercancel={(e) => fingers.up(e)} />
+<svelte:window onblur={touches.letGo} />
 
-<div class="cell-ui-keys {direction}" role="group" aria-label={label} bind:this={board} style="{defaults}; --whites: {whites}; --rows: {keys.length}">
-  {#each keys as key (key.note)}
-    <button
-      type="button"
-      class:black={key.black}
-      class:white={!key.black}
-      class:first={key.first}
-      class:on={held.has(key.note) || mine.has(key.note)}
-      class:mine={mine.has(key.note)}
-      class:dot={marked?.has(key.note)}
-      style={across ? `left: ${key.at}%; width: ${key.size}%` : `top: ${key.at}%; height: ${key.size}%`}
-      style:--swatch={colourOf(key.note)}
-      data-note={key.note}
-      tabindex={key.note === tabStop ? 0 : -1}
-      aria-label={name(key.note)}
-      aria-pressed={held.has(key.note) || mine.has(key.note)}
-      onpointerdown={(e) => down(e, key.note)}
-      onpointerup={(e) => fingers.up(e)}
-      onpointercancel={(e) => fingers.up(e)}
-      onlostpointercapture={(e) => fingers.up(e)}
-      onkeydown={(e) => rove(e, key.note) || fingers.keyDown(e, key.note, fixed)}
-      onfocus={() => (stop = key.note)}
-      onkeyup={(e) => (e.key === 'Enter' || e.key === ' ') && fingers.keyUp(key.note)}
-      onblur={() => fingers.keyUp(key.note)}
+<div class="cell-ui-keyboard {direction}" class:fit={fit && !keys} style={defaults} style:--tint={tint} style:--key-min="{coarse.current ? KEY_MIN.coarse : KEY_MIN.fine}px">
+  <div class="scroll" bind:clientWidth={width}>
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      class="cell-ui-keys {direction}"
+      class:inert={!onnote}
+      role="group"
+      aria-label={label}
+      bind:this={board}
+      style="--whites: {whites}; --rows: {placed.length}"
+      style:height
+      onpointerdown={touches.pointer}
+      onpointermove={touches.pointer}
+      onpointerup={touches.pointer}
+      onpointercancel={touches.pointer}
+      onlostpointercapture={touches.pointer}
       oncontextmenu={(e) => e.preventDefault()}
     >
-      {#if shows(key)}<span class="name" aria-hidden="true">{shows(key)}</span>{/if}
-    </button>
-  {/each}
+      {#each placed as key (key.note)}
+        <button
+          type="button"
+          class:black={key.black}
+          class:white={!key.black}
+          class:first={key.first}
+          class:on={isOn(key.note)}
+          class:shown={!isOn(key.note) && !!shown?.has(key.note)}
+          class:mine={touches.holds(key.note)}
+          class:dot={marked?.has(key.note)}
+          style={across ? `left: ${key.at}%; width: ${key.size}%` : `top: ${key.at}%; height: ${key.size}%`}
+          style:--swatch={colourOf(key.note)}
+          data-note={key.note}
+          data-along={across ? undefined : 'x'}
+          tabindex={key.note === tabStop ? 0 : -1}
+          aria-label={name(key.note)}
+          aria-pressed={isOn(key.note)}
+          onkeydown={(e) => rove(e, key.note) || touches.key(e, key.note)}
+          onkeyup={(e) => touches.key(e, key.note)}
+          onfocus={() => (stop = key.note)}
+          onblur={() => touches.blur(key.note)}
+        >
+          {#if shows(key)}<span class="name" aria-hidden="true">{shows(key)}</span>{/if}
+        </button>
+      {/each}
+    </div>
+  </div>
+  {#if switcher && !keys}
+    <div class="switch" role="group" aria-label={words.octave ?? 'Octave'}>
+      <button type="button" aria-label={words.down ?? 'Octave down'} disabled={shiftSpan(wanted, -1) === wanted} onclick={() => (shift -= 1)}>
+        <Glyph shape="minus" size="0.9em" />
+      </button>
+      <span class="where">
+        {C(span.low)}–{C(span.high)}{#if shift}<span> · {shift > 0 ? '+' : '−'}{Math.abs(shift)} oct</span>{/if}
+      </span>
+      <button type="button" aria-label={words.up ?? 'Octave up'} disabled={shiftSpan(wanted, 1) === wanted} onclick={() => (shift += 1)}>
+        <Glyph shape="plus" size="0.9em" />
+      </button>
+    </div>
+  {/if}
 </div>
 
 <style>
-  .cell-ui-keys {
+  .cell-ui-keyboard {
     --white: var(--cell-ui-key-white, var(--cell-ui-default-key-white));
     --black: var(--cell-ui-key-black, var(--cell-ui-default-key-black));
     --ink: var(--cell-ui-key-ink, var(--cell-ui-default-key-ink));
-    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+  .cell-ui-keyboard.down {
+    width: 52px;
+    flex: none;
+  }
+  .scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+  /* fitted, no white key narrower than a finger even where a single octave is wider than the room: the keys scroll */
+  .fit .scroll {
+    overflow-x: auto;
+  }
+  .fit .cell-ui-keys.across {
+    min-width: calc(var(--whites) * var(--key-min));
+  }
+  .cell-ui-keys {
+    position: relative;
+    flex: 1 1 auto;
     min-height: 0;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
   }
-  .across {
+  .cell-ui-keys.across {
     border-radius: 8px;
     overflow: hidden;
   }
-  /* a coarse pointer: no white key narrower than 44 px, no row of a roll lower than 44 px wide; the keys scroll in their box */
-  @media (pointer: coarse) {
-    .across {
-      min-width: calc(var(--whites) * 44px);
-    }
-    .down {
-      min-width: 44px;
-    }
-  }
-  .down {
-    width: 52px;
-    flex: none;
-  }
-  button {
+  .cell-ui-keys button {
     all: unset;
     box-sizing: border-box;
     position: absolute;
@@ -164,6 +233,9 @@
     touch-action: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
+  }
+  .inert button {
+    cursor: default;
   }
   .across button {
     top: 0;
@@ -181,7 +253,7 @@
     z-index: 1;
   }
   .across .black {
-    height: 60%;
+    height: 62%;
     background: var(--black);
     border: 1px solid var(--black);
     border-radius: 0 0 4px 4px;
@@ -210,6 +282,14 @@
   .down .black.first {
     color: var(--white);
   }
+  /* a note to read: its colour, faint */
+  .shown {
+    background: color-mix(in oklab, var(--swatch) 35%, var(--white));
+  }
+  .black.shown {
+    background: color-mix(in oklab, var(--swatch) 45%, var(--black));
+  }
+  /* a note sounding: its colour, full */
   .on,
   .down .on {
     background: var(--swatch);
@@ -219,12 +299,13 @@
     box-shadow: inset 0 -4px 0 color-mix(in oklab, var(--swatch) 60%, var(--black));
   }
   .mine {
-    outline: 2px solid var(--cell-ui-key-held, var(--cell-ui-default-key-held));
+    outline: 2px solid var(--tint, var(--cell-ui-key-held, var(--cell-ui-default-key-held)));
     outline-offset: -2px;
   }
   button:focus-visible {
     outline: 2px solid var(--cell-ui-focus, var(--cell-ui-default-focus));
     outline-offset: -3px;
+    z-index: 3;
   }
   /* a marked key: a dot in its pitch's colour (dark ink once it is lit in that colour) */
   .dot::before {
@@ -263,5 +344,24 @@
   .on .name {
     color: var(--ink);
     opacity: 1;
+  }
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .switch button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    cursor: pointer;
+  }
+  .where {
+    font:
+      0.75rem ui-monospace,
+      monospace;
+    opacity: 0.75;
   }
 </style>

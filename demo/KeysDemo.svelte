@@ -6,11 +6,11 @@
   import { groupHex } from '../src/dsp/pitch-colour';
   import { LOOK_SAMPLES } from '../src/dsp/tuning';
   import type { Tap } from '../src/web/tap';
-  import { Keys, Roll, Tuner, keysAcross, noteName, type RollPick } from '../src/widgets';
-  import { keyboardLayout } from './layout';
+  import { Keys, Pads, Roll, Tuner, noteName, type Pad, type RollPick, type Struck } from '../src/widgets';
 
   let audio: AudioContext | undefined;
   const voices = new Map<number, { osc: OscillatorNode; gain: GainNode }>();
+  const play = (e: Struck) => (e.on ? press(e.note, e.velocity) : release(e.note));
   function press(note: number, velocity: number) {
     last = `${noteName(note)} v${velocity}`;
     audio ??= new AudioContext();
@@ -44,9 +44,16 @@
   let step = $state(0);
   const timer = setInterval(() => elsewhere && (step = (step + 1) % 3), 400);
   onDestroy(() => clearInterval(timer));
-  const held = $derived(new Set(elsewhere ? [[60, 64, 67][step]!] : []));
+  const sounding = $derived(new Set(elsewhere ? [[60, 64, 67][step]!] : []));
+  // "a score": the next two notes of a phrase, to read
+  let reading = $state(false);
+  const tune = [60, 62, 64, 65, 67, 69, 71, 72];
+  const shown = $derived(new Set(reading ? [tune[step % tune.length]!, tune[(step + 1) % tune.length]!] : []));
+  let shift = $state(0);
+  // sixteen pads, a drum voice's
+  const pads: Pad[] = Array.from({ length: 16 }, (_, i) => ({ note: 36 + i, label: `Drum ${i + 1}`, ...(i < 4 ? { name: ['Kick', 'Snare', 'Closed hat', 'Open hat'][i]! } : {}) }));
+  let padLast = $state('none');
   const scale = new Set([48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72]);
-  const keys = keysAcross(keyboardLayout(48, 72));
 
   // a phrase, and its roll
   const phrase: NoteEvent[] = [60, 62, 64, 65, 67, 65, 64, 62, 60, 55, 48].map((p, i) => ({
@@ -65,8 +72,8 @@
   const pick = (p: RollPick) =>
     (picked = p.note ? `${noteName(p.note.pitch)} at ${p.note.start.toFixed(2)} s (note ${p.index})` : `${noteName(p.pitch)} at ${p.time.toFixed(2)} s, no note`);
   let playhead = $state(0);
-  const play = setInterval(() => (playhead = (playhead + 0.05) % 7), 50);
-  onDestroy(() => clearInterval(play));
+  const moving = setInterval(() => (playhead = (playhead + 0.05) % 7), 50);
+  onDestroy(() => clearInterval(moving));
 
   // 10,000 notes over ten minutes, for the bound
   let seed = 11;
@@ -82,8 +89,8 @@
   const drew = (ms: number) => ((count += 1), (avg = avg ? avg * 0.9 + ms * 0.1 : ms));
   let draws = $state(0);
   let drawMs = $state(0);
-  const shown = setInterval(() => ((draws = count), (drawMs = avg)), 100);
-  onDestroy(() => clearInterval(shown));
+  const counted = setInterval(() => ((draws = count), (drawMs = avg)), 100);
+  onDestroy(() => clearInterval(counted));
 
   // The tuner on a sine computed in the page: a note and how far off it is, set below, a little noise under it.
   let tuneNote = $state(45);
@@ -114,19 +121,31 @@
 <section>
   <h2>Keys</h2>
   <div class="keys" data-shot="keys">
-    <Keys {keys} {held} marked={scale} velocity={along ? 'along' : 100} onpress={press} onrelease={release} label="Keyboard, C3 to C5" />
+    <Keys low={48} high={72} bind:shift switcher {shown} {sounding} marked={scale} velocity={along ? 'along' : 100} onnote={play} height="132px" label="Keyboard, C3 to C5" />
   </div>
   <div class="row">
     <label><input type="checkbox" bind:checked={along} /> Velocity from where a key is struck</label>
-    <label><input type="checkbox" bind:checked={elsewhere} /> Lit from elsewhere (as MIDI in)</label>
+    <label><input type="checkbox" bind:checked={elsewhere} /> Sounding from elsewhere (as MIDI in)</label>
+    <label><input type="checkbox" bind:checked={reading} /> Shown to read (a score's next notes)</label>
     <span data-last={last} data-pressed={pressed.join(' ')}>Last: {last}</span>
   </div>
-  <p>A finger each holds its key, so chords play on a phone; a key held here is ringed. Tab to the keys, the arrows move along them, Enter or Space plays.</p>
+  <p>
+    A finger each holds its key, so chords play on a phone, and a finger sliding plays each key it crosses; a key held here is ringed. Narrower than its keys need, the span shrinks
+    to whole octaves; the switcher moves it. Tab to the keys, the arrows move along them, Enter or Space plays.
+  </p>
+</section>
+
+<section>
+  <h2>Pads</h2>
+  <div class="pads" data-shot="pads">
+    <Pads {pads} label="Drums" {sounding} onnote={(e) => (e.on && (padLast = `${e.note} v${e.velocity}`), play(e))} />
+  </div>
+  <p><span data-pad-last={padLast}>Last: {padLast}</span>. The keys' surface as a grid: a finger each, sliding across strikes each pad, struck lower is louder.</p>
 </section>
 
 <section>
   <h2>Piano roll</h2>
-  <div class="roll" data-shot="roll"><Roll notes={phrase} {playhead} onpick={pick} onpress={press} onrelease={release} duration={7} /></div>
+  <div class="roll" data-shot="roll"><Roll notes={phrase} {playhead} onpick={pick} onnote={play} duration={7} /></div>
   <div class="row"><span data-picked={picked}>Picked: {picked}</span></div>
   <div class="roll" data-shot="roll-parts"><Roll notes={parts} colour="group" keys={false} label="Three parts, coloured by part" /></div>
   <div class="row">
@@ -175,8 +194,7 @@
     margin: 0.5rem 0;
   }
   .keys {
-    height: 140px;
-    overflow-x: auto;
+    max-width: 720px;
   }
   .roll {
     height: 260px;

@@ -10,12 +10,29 @@ export { default as Spectrum } from './Spectrum.svelte';
 export { default as Waterfall } from './Waterfall.svelte';
 export { default as Waveform } from './Waveform.svelte';
 export { zoomPan, type ZoomOptions } from './zoom';
-export type { Clip, RollPick, TakeState } from './types';
+export type { Clip, Pad, RollPick, TakeState } from './types';
 export { default as Markers } from './edit/Markers.svelte';
 export { default as Ramps } from './edit/Ramps.svelte';
 export { default as Region } from './edit/Region.svelte';
 export { default as Keys } from './Keys.svelte';
+export { default as Pads } from './Pads.svelte';
+export { FINGERS, SOFTEST, velocityAt, type Struck, type Strike } from '../ui/surface.svelte';
 export { default as Roll } from './Roll.svelte';
 export { default as Tuner } from './Tuner.svelte';
-export { chromaticRows, isBlack, keysAcross, keysDown, noteName, type AcrossLayout, type KeyPlace, type Row } from './keys/place';
-export { Fingers, velocityAt, type Play } from './keys/fingers';
+export {
+  chromaticRows,
+  fitSpan,
+  isBlack,
+  KEY_MIN,
+  keyboardLayout,
+  keysAcross,
+  keysDown,
+  noteName,
+  shiftSpan,
+  spanOf,
+  whitesIn,
+  type AcrossLayout,
+  type KeyPlace,
+  type Row,
+  type Span,
+} from './keys/place';
