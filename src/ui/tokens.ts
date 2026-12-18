@@ -23,6 +23,10 @@ export const UI_TOKENS = [
   '--cell-ui-radius',
   '--cell-ui-ctl',
   '--cell-ui-ctl-s',
+  /** A played control's size: a knob's width, a button's, a third of an XY pad's (decision 010). */
+  '--cell-ui-unit',
+  /** A fader's least height (decision 010). */
+  '--cell-ui-fader',
   '--cell-ui-space-1',
   '--cell-ui-space-2',
   '--cell-ui-space-3',
