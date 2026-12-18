@@ -1,6 +1,8 @@
 // The ui layer's shapes its components take (decision 012): kept apart from the components so an app imports them as
 // types from the layer's index.
 
+import type { Tone } from './tone';
+
 export interface ChoiceOption<V extends string = string> {
   readonly value: V;
   readonly label: string;
@@ -104,4 +106,64 @@ export interface PaneSize {
   readonly max: number;
   set(px: number): void;
   reset(): void;
+}
+
+/** A row or a column of a `Matrix`: its id, its words, a line under them, and how it stands now. */
+export interface MatrixAxis {
+  readonly id: string;
+  readonly label: string;
+  /** Under its label: where it comes from, what it holds. */
+  readonly note?: string | undefined;
+  /** Its note stands out: a person's word, a guess. */
+  readonly noted?: boolean;
+  /** Its words for a reader on a hover: what it is. */
+  readonly says?: string | undefined;
+  /** Something about it asks for attention (decision 175): a moment now, a lasting look, a warning. */
+  readonly lit?: 'moment' | 'look' | 'warn' | undefined;
+  /** What asks, in words. */
+  readonly why?: string | undefined;
+}
+
+/** What a patch's picture draws, each number from 0 to 1 (cell-universe's `PatchSketch`, decision 165). */
+export interface PatchIconSketch {
+  readonly waves: readonly { readonly shape: 'sine' | 'triangle' | 'saw' | 'square' | 'pulse' | 'digital'; readonly level: number }[];
+  readonly noise: number;
+  readonly filter: { readonly kind: 'low' | 'band' | 'high'; readonly frequency: number; readonly resonance: number };
+  readonly amp: { readonly attack: number; readonly decay: number; readonly sustain: number; readonly release: number };
+}
+
+/** A thing done from a `StatusGrid` tile: a word, an icon's name, and what it runs or where it goes. */
+export interface StatusAction {
+  readonly label: string;
+  readonly icon?: string | undefined;
+  readonly run?: (() => unknown) | undefined;
+  readonly href?: string | undefined;
+}
+
+/** A `StatusGrid` tile: its reading, how it stands, where it leads and what can be done from it. */
+export interface StatusItem {
+  readonly id: string;
+  readonly label: string;
+  readonly tone: Tone;
+  /** At work: on a turning hairline. */
+  readonly busy?: boolean | undefined;
+  readonly says: string;
+  readonly value?: string | undefined;
+  readonly unit?: string | undefined;
+  readonly detail?: string | undefined;
+  readonly level?: number | undefined;
+  readonly beat?: number | undefined;
+  /** Where the tile goes: an address, or what it opens. */
+  readonly href?: string | undefined;
+  readonly open?: (() => void) | undefined;
+  /** A tile that asked to look, once looked at: steady, not pulsing. */
+  readonly seen?: boolean | undefined;
+  /** Its icon's name, drawn by the `glyph` snippet. */
+  readonly icon?: string | undefined;
+  /** The section it stands in, by id. */
+  readonly group?: string | undefined;
+  /** What can be done from it: the first its quick action, all of them behind ⋯. */
+  readonly actions?: readonly StatusAction[] | undefined;
+  /** What just happened to it, said for a moment: the tile drawn on the hairline's colours, its words its title. */
+  readonly moment?: string | undefined;
 }

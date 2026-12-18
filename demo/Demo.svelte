@@ -15,6 +15,8 @@
   import UiDemo from './UiDemo.svelte';
   import MarksDemo from './MarksDemo.svelte';
   import AppDemo from './AppDemo.svelte';
+  import FacesDemo from './FacesDemo.svelte';
+  import LiveDemo from './LiveDemo.svelte';
 
   const RATE = 48000;
   // A struck tone every 1.6 s, decaying, over a little noise: something for the trigger to catch.
@@ -403,6 +405,8 @@
   <UiDemo />
   <MarksDemo />
   <AppDemo />
+  <FacesDemo />
+  <LiveDemo />
 </main>
 
 <style>
