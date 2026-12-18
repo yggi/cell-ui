@@ -24,6 +24,9 @@
   --cell-ui-radius: 4px;
   --cell-ui-ctl: 34px;
   --cell-ui-ctl-s: 28px;
+  /* the played controls' (decision 010): a knob's width, a button's, a third of an XY pad; a fader's least height */
+  --cell-ui-unit: 52px;
+  --cell-ui-fader: 132px;
   /* the one spacing scale: a hairline, tight, a control's, a group's, a section's, a page's */
   --cell-ui-space-1: 0.15rem;
   --cell-ui-space-2: 0.25rem;

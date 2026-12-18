@@ -1,13 +1,22 @@
 <script lang="ts">
   // The ui layer (decision 009): the bare controls as `controls.css` draws them, the glyphs, and the six arrangements
-  // of the layout set, in the dark defaults or the light ones (`cell-ui-light`).
+  // of the layout set, in the dark defaults or the light ones (`cell-ui-light`); the played controls (decision 010),
+  // several at once under several fingers.
   import '../src/ui/controls.css';
   import '../src/ui/layout.css';
-  import { Bar, GLYPHS, Glyph, Grid, Pane, Row, Split, Stack, type GlyphName } from '../src/ui';
+  import { Bar, Fader, GLYPHS, Glyph, Grid, Knob, Pane, Row, Split, Stack, Toggle, XYPad, type GlyphName } from '../src/ui';
 
   let light = $state(false);
   let pick = $state('list');
   let level = $state(40);
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  let knobs = $state([0.2, 0.5, 0.8]);
+  let faders = $state([0.3, 0.7]);
+  let xy = $state({ x: 0.4, y: 0.6 });
+  let held = $state(false);
+  let flipped = $state(true);
+  let hands = $state(0);
+  const hand = { onpress: () => hands++, onlift: () => hands-- };
 </script>
 
 <section class="cell-ui sheet" class:cell-ui-light={light}>
@@ -54,6 +63,19 @@
       {#each Object.keys(GLYPHS) as g (g)}<span title={g}><Glyph shape={g as GlyphName} /></span>{/each}
     </Row>
 
+    <Row gap={4}>
+      {#each knobs as v, i (i)}
+        <Knob value={v} label="Knob {i + 1}" readout={String(Math.round(v * 127))} tint={i === 2 ? '#ffb224' : undefined} onmove={(x) => (knobs[i] = clamp01(x))} {...hand} />
+      {/each}
+      <div class="faders">
+        {#each faders as v, i (i)}<Fader value={v} label="Fader {i + 1}" onmove={(x) => (faders[i] = clamp01(x))} {...hand} />{/each}
+      </div>
+      <XYPad x={xy.x} y={xy.y} label="XY" onmove={(to) => (xy = { x: clamp01(to.x ?? xy.x), y: clamp01(to.y ?? xy.y) })} {...hand} />
+      <Toggle kind="button" on={held} label="Held" onmove={(x) => (held = x > 0)} />
+      <Toggle kind="switch" on={flipped} label="Flipped" tint="#3ddc84" onmove={(x) => (flipped = x > 0)} />
+      <span class="num">{knobs.map((k) => Math.round(k * 127)).join(' ')} · {faders.map((f) => f.toFixed(2)).join(' ')} · {xy.x.toFixed(2)}, {xy.y.toFixed(2)} · held {hands}</span>
+    </Row>
+
     <Split shares={[1, 2]} gap={3}>
       {#snippet start()}<div class="box">A split's part</div>{/snippet}
       {#snippet end()}<div class="box">Twice the share, a column once either is under 16rem</div>{/snippet}
@@ -80,6 +102,14 @@
   }
   h2 {
     margin: 0;
+  }
+  .faders {
+    display: flex;
+    gap: var(--cell-ui-space-3);
+  }
+  .num {
+    font: 12px var(--cell-ui-mono);
+    color: var(--cell-ui-soft);
   }
   .box {
     padding: var(--cell-ui-space-4);
