@@ -72,29 +72,29 @@
     /** What the atlas shows, for a screen reader. */
     label: string;
     /** How the points stand: scattered (the default), a stack of rows, a grid. */
-    shape?: Shape;
+    shape?: Shape | undefined;
     /** Rows ruled across a scatter, by where they stand down it (0 to 1). */
-    rules?: readonly { readonly v: number; readonly label: string }[];
+    rules?: readonly { readonly v: number; readonly label: string }[] | undefined;
     /** The words at its four edges; null for none. */
-    words?: { readonly top: string; readonly bottom: string; readonly left: string; readonly right: string } | null;
-    ticked?: (key: string) => boolean;
+    words?: { readonly top: string; readonly bottom: string; readonly left: string; readonly right: string } | null | undefined;
+    ticked?: ((key: string) => boolean) | undefined;
     chosen?: string | undefined;
     /** A point's waveform as peaks 0 to 255, asked only while its cartouche is tall enough to show one. */
     wave?: (key: string) => ArrayLike<number> | undefined;
     /** A point's shade along its time, two bytes a column (hue, strength), to tint its waveform by. */
     shade?: (key: string) => ArrayLike<number> | undefined;
-    onchoose?: (key: string) => void;
-    onopen?: (key: string) => void;
+    onchoose?: ((key: string) => void) | undefined;
+    onopen?: ((key: string) => void) | undefined;
     /** Keys ticked by a region, added to what is ticked or in its place. */
-    ontick?: (keys: string[], add: boolean) => void;
+    ontick?: ((keys: string[], add: boolean) => void) | undefined;
     /** Points still arriving: how many of how many are in, and what is being done to the rest ("Measuring"). */
     busy?: { readonly done: number; readonly of: number; readonly what: string } | undefined;
     /** The tools' names, and their titles with their keys. */
-    tools?: { readonly zoomIn?: string; readonly zoomOut?: string; readonly all?: string; readonly tick?: string };
+    tools?: { readonly zoomIn?: string; readonly zoomOut?: string; readonly all?: string; readonly tick?: string } | undefined;
     /** The readout in its corner: the zoom, the marks drawn, the clusters among them. */
-    read?: (zoom: number, drawn: number, clusters: number) => string;
+    read?: ((zoom: number, drawn: number, clusters: number) => string) | undefined;
     /** Between how many points are in and how many there are, while they arrive. */
-    of?: string;
+    of?: string | undefined;
   } = $props();
   const readout = (k: number, n: number, c: number) => read?.(k, n, c) ?? `×${k.toFixed(1)} · ${n} drawn${c ? ` · ${c} cluster${c > 1 ? 's' : ''}` : ''}`;
 

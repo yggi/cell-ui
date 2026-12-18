@@ -11,14 +11,14 @@
     value: number;
     label: string;
     /** What it reads as: the number on the wire, a level in dB. */
-    readout?: string;
+    readout?: string | undefined;
     /** Where a double press puts it. */
-    rest?: number;
+    rest?: number | undefined;
     /** Its own colour, in place of the accent. */
-    tint?: string;
-    onpress?: () => void;
+    tint?: string | undefined;
+    onpress?: (() => void) | undefined;
     onmove: (x: number) => void;
-    onlift?: () => void;
+    onlift?: (() => void) | undefined;
   }
 
   let { value, label, readout, rest = 0, tint, onpress, onmove, onlift }: Props = $props();

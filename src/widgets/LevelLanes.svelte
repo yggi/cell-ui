@@ -26,12 +26,12 @@
     /** Ring entries a second. */
     perSecond: number;
     /** The span drawn, seconds. */
-    seconds?: number;
+    seconds?: number | undefined;
     label: string;
     /** The lanes that clipped since the last clear, by label. */
-    clipped?: string[];
+    clipped?: string[] | undefined;
     /** The clip button, its words for a reader (the lanes that clipped), and the readout's title. */
-    words?: { readonly clip?: string; readonly clipSaid?: (lanes: readonly string[]) => string; readonly loudest?: string };
+    words?: { readonly clip?: string; readonly clipSaid?: (lanes: readonly string[]) => string; readonly loudest?: string } | undefined;
   } = $props();
 
   let box = $state<HTMLDivElement>();

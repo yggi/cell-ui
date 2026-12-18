@@ -14,22 +14,22 @@
 
   interface Props {
     take: Take;
-    playhead?: number;
+    playhead?: number | undefined;
     /** The seconds shown, `[from, to]`: bind the same one to a Waveform. */
-    view?: [number, number];
-    channel?: number;
-    colour?: 'pitch' | 'ramp';
-    floor?: number;
-    look?: string;
-    label?: string;
+    view?: [number, number] | undefined;
+    channel?: number | undefined;
+    colour?: 'pitch' | 'ramp' | undefined;
+    floor?: number | undefined;
+    look?: string | undefined;
+    label?: string | undefined;
     /** Fourier's spectrogram, or the wavelets' scalogram (yggi/cell-ui#9). */
-    transform?: 'fourier' | 'wavelet';
+    transform?: 'fourier' | 'wavelet' | undefined;
     /** The analysis worker: the page's one by default. */
-    worker?: Analysis;
-    overlay?: Snippet<[Geometry]>;
-    onframe?: (ms: number) => void;
+    worker?: Analysis | undefined;
+    overlay?: Snippet<[Geometry]> | undefined;
+    onframe?: ((ms: number) => void) | undefined;
     /** Called once the whole take's spectrogram is ready, with how long it took, ms. */
-    onready?: (ms: number) => void;
+    onready?: ((ms: number) => void) | undefined;
   }
 
   let {

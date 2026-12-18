@@ -14,8 +14,8 @@
     onclick,
     children,
   }: {
-    tone?: Tone;
-    title?: string;
+    tone?: Tone | undefined;
+    title?: string | undefined;
     onclick?: (() => void) | undefined;
     children: Snippet;
   } = $props();

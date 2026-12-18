@@ -15,13 +15,13 @@
     edge = 'bottom',
     beat = 500,
   }: {
-    motion?: 'steady' | 'rotating' | 'pulsing' | 'throbbing';
-    intensity?: 'dark' | 'bright' | 'greyed';
+    motion?: 'steady' | 'rotating' | 'pulsing' | 'throbbing' | undefined;
+    intensity?: 'dark' | 'bright' | 'greyed' | undefined;
     verdict?: 'warn' | 'look' | 'clear' | undefined;
     /** Along which edge of its positioned parent it draws, or `line` for a line in the flow. */
-    edge?: 'bottom' | 'top' | 'line';
+    edge?: 'bottom' | 'top' | 'line' | undefined;
     /** A beat's length in milliseconds, for throbbing: the tempo it is live at. */
-    beat?: number;
+    beat?: number | undefined;
   } = $props();
 </script>
 

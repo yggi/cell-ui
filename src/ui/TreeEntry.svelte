@@ -27,16 +27,16 @@
     /** What the mark says, as its title: the row wants a look (`look`) or warns (`warn`). */
     alert?: string | undefined;
     /** How the row stands (`Tone`): `off` dims it, `look` and `warn` colour its mark and subtitle. */
-    tone?: Extract<Tone, 'on' | 'off' | 'look' | 'warn'>;
+    tone?: Extract<Tone, 'on' | 'off' | 'look' | 'warn'> | undefined;
     count?: number | string | undefined;
     /** A length, a size: said in the mono face before the count's place. */
     measure?: string | undefined;
     /** A head's weight. */
-    strong?: boolean;
+    strong?: boolean | undefined;
     /** The action shown always, not only while the row is pointed at (what plays, what runs). */
-    pinned?: boolean;
-    icon?: Snippet;
-    action?: Snippet;
+    pinned?: boolean | undefined;
+    icon?: Snippet | undefined;
+    action?: Snippet | undefined;
     /** What just happened to it, in words: its title while said. */
     moment?: string | undefined;
   } = $props();

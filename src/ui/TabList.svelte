@@ -31,7 +31,7 @@
     /** Drawn at the row's end, beside the tabs. */
     after?: Snippet | undefined;
     /** No rule under the row, for a head that draws its own. */
-    flush?: boolean;
+    flush?: boolean | undefined;
   } = $props();
 
   const uid = $props.id();

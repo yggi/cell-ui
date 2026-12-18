@@ -15,14 +15,14 @@
     g: Geometry;
     at: readonly number[];
     /** Where markers may go, in the axis's unit; a marker is placed only strictly inside. Unbounded by default. */
-    bounds?: readonly [number, number];
+    bounds?: readonly [number, number] | undefined;
     /** A tap anywhere places a marker, and the view does not pan. */
-    placing?: boolean;
-    onchange?: (at: number[]) => void;
+    placing?: boolean | undefined;
+    onchange?: ((at: number[]) => void) | undefined;
     /** Markers drawn, not handled. */
-    passive?: boolean;
-    label?: string;
-    format?: (v: number) => string;
+    passive?: boolean | undefined;
+    label?: string | undefined;
+    format?: ((v: number) => string) | undefined;
   }
 
   let { g, at, bounds = [-Infinity, Infinity], placing = false, onchange, passive = false, label = 'Marker', format = (v) => v.toFixed(3) }: Props = $props();

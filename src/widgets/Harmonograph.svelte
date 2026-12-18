@@ -16,27 +16,27 @@
     /** The fork across, Hz. */
     fx: number;
     /** The fork up, Hz; or give `ratio` (and `cents`) for one tuned from `fx`. */
-    fy?: number;
+    fy?: number | undefined;
     /** The fork up as a ratio of the fork across, `[p, q]`. */
-    ratio?: readonly [number, number];
+    ratio?: readonly [number, number] | undefined;
     /** The fork up pulled this far off `ratio`, cents. */
-    cents?: number;
+    cents?: number | undefined;
     /** How sharply the forks are tuned: 15 dull to 825 ringing (`qOf`). */
-    q?: number;
+    q?: number | undefined;
     /** The figure's size, a multiplier. */
-    gain?: number;
+    gain?: number | undefined;
     /** Level the figure with a soft knee. */
-    level?: boolean;
+    level?: boolean | undefined;
     /** The afterglow's τ, ms. */
-    tau?: number;
-    mode?: 'forks' | 'xy';
-    channel?: number;
-    look?: string;
-    bloom?: 'auto' | 'stroke' | 'css' | 'none';
+    tau?: number | undefined;
+    mode?: 'forks' | 'xy' | undefined;
+    channel?: number | undefined;
+    look?: string | undefined;
+    bloom?: 'auto' | 'stroke' | 'css' | 'none' | undefined;
     /** The corners' readouts. */
-    readouts?: boolean;
-    label?: string;
-    onframe?: (ms: number) => void;
+    readouts?: boolean | undefined;
+    label?: string | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let {

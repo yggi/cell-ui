@@ -18,12 +18,12 @@
     title: string;
     note?: string | undefined;
     /** The note stands out: a person's word, a guess. */
-    noted?: boolean;
+    noted?: boolean | undefined;
     noteTitle?: string | undefined;
     says?: string | undefined;
     /** Said where it holds nothing. */
     empty?: string | undefined;
-    level?: 2 | 3 | 4;
+    level?: 2 | 3 | 4 | undefined;
     children?: Snippet | undefined;
   } = $props();
   const heading = $derived(`h${level}`);

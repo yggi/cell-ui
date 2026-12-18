@@ -22,18 +22,18 @@
     share,
   }: {
     /** How the stage stands: at rest, live (armed, playing) or recording. */
-    live?: 'rest' | 'live' | 'recording';
-    label?: string;
-    tools?: Snippet;
+    live?: 'rest' | 'live' | 'recording' | undefined;
+    label?: string | undefined;
+    tools?: Snippet | undefined;
     stage: Snippet;
-    strip?: Snippet;
-    panel?: Snippet;
+    strip?: Snippet | undefined;
+    panel?: Snippet | undefined;
     /** What needs saying, between the panel and the foot: a problem, a refusal. */
-    children?: Snippet;
+    children?: Snippet | undefined;
     /** The foot's left: what plays. */
-    transport?: Snippet;
+    transport?: Snippet | undefined;
     /** The foot's right: what keeps. */
-    actions?: Snippet;
+    actions?: Snippet | undefined;
     /** The stage's height (a CSS length), the strip then taking what is left. */
     share?: string | undefined;
   } = $props();

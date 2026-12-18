@@ -10,12 +10,12 @@
   interface Props {
     value: number;
     label: string;
-    readout?: string;
+    readout?: string | undefined;
     /** Its own colour, in place of the accent. */
-    tint?: string;
-    onpress?: () => void;
+    tint?: string | undefined;
+    onpress?: (() => void) | undefined;
     onmove: (x: number) => void;
-    onlift?: () => void;
+    onlift?: (() => void) | undefined;
   }
 
   let { value, label, readout, tint, onpress, onmove, onlift }: Props = $props();

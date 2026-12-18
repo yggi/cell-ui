@@ -18,16 +18,16 @@
     up = (l: string) => `Step ${l} up`,
   }: {
     value: number;
-    min?: number;
-    max?: number;
-    step?: number;
+    min?: number | undefined;
+    max?: number | undefined;
+    step?: number | undefined;
     /** What − and + move it by; its step where not given. */
     nudge?: number | undefined;
     label: string;
-    disabled?: boolean;
+    disabled?: boolean | undefined;
     onchange: (v: number) => void;
-    down?: (label: string) => string;
-    up?: (label: string) => string;
+    down?: ((label: string) => string) | undefined;
+    up?: ((label: string) => string) | undefined;
   } = $props();
 
   const decimals = $derived((String(step).split('.')[1] ?? '').length);

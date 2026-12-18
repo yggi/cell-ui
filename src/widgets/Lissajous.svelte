@@ -10,13 +10,13 @@
   interface Props {
     tap: Tap;
     /** The afterglow's τ, ms. */
-    tau?: number;
+    tau?: number | undefined;
     /** The figure's size, a multiplier on full scale. */
-    gain?: number;
-    look?: string;
-    bloom?: 'auto' | 'stroke' | 'css' | 'none';
-    label?: string;
-    onframe?: (ms: number) => void;
+    gain?: number | undefined;
+    look?: string | undefined;
+    bloom?: 'auto' | 'stroke' | 'css' | 'none' | undefined;
+    label?: string | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let { tap, tau = 700, gain = 1, look = 'amber', bloom = 'auto', label = 'Lissajous figure', onframe }: Props = $props();

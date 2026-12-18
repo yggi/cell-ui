@@ -17,7 +17,7 @@
   }: {
     /** A filter's state: pressed or not; leave it out for a chip that is not a toggle. */
     pressed?: boolean | undefined;
-    guess?: boolean;
+    guess?: boolean | undefined;
     count?: number | undefined;
     href?: string | undefined;
     onclick?: ((e: MouseEvent) => void) | undefined;

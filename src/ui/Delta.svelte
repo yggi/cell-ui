@@ -14,7 +14,7 @@
     rows: readonly DeltaRow[];
     /** What the list is, for a reader. */
     label: string;
-    act?: Snippet<[DeltaRow]>;
+    act?: Snippet<[DeltaRow]> | undefined;
   } = $props();
 </script>
 

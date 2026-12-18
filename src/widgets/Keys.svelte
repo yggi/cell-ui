@@ -22,18 +22,18 @@
 
   interface Props {
     /** The span wanted, C to C, where the app places no `keys`: shown whole where it fits, else its middle octaves. */
-    low?: number;
-    high?: number;
+    low?: number | undefined;
+    high?: number | undefined;
     /** Whether a span shrinks to whole octaves to keep its keys a finger wide; off, it fills its width as given. */
-    fit?: boolean;
+    fit?: boolean | undefined;
     /** Octaves the span is moved by, within MIDI's notes. */
-    shift?: number;
+    shift?: number | undefined;
     /** Whether the octave switcher is drawn. */
-    switcher?: boolean;
+    switcher?: boolean | undefined;
     /** Keys the app places (`keysAcross`, `keysDown`), in place of a span. */
-    keys?: readonly KeyPlace[];
+    keys?: readonly KeyPlace[] | undefined;
     /** `across`: a playing keyboard, its black keys short; `down`: a roll's keys, one a row, every key full length. */
-    direction?: 'across' | 'down';
+    direction?: 'across' | 'down' | undefined;
     /** Notes to read (a score playing elsewhere, a chord to find): lit faintly. */
     shown?: ReadonlySet<number> | undefined;
     /** Notes sounding from elsewhere (MIDI in, a sequence): lit as the keys held here are. */
@@ -41,21 +41,21 @@
     /** The keys marked with a dot (a scale's), or none. */
     marked?: ReadonlySet<number> | null | undefined;
     /** Struck by how far along a key (`along`), or every key at this velocity. */
-    velocity?: Strike;
+    velocity?: Strike | undefined;
     /** A key struck (`on`) or let go, and how hard. */
     onnote?: ((e: Struck) => void) | undefined;
     /** A key's name, what a screen reader says and a key shows: the app's, with its theory; sharps by default. */
-    name?: (note: number) => string;
+    name?: ((note: number) => string) | undefined;
     /** A key's colour lit: the hub's pitch colour by default. */
-    colourOf?: (note: number) => string;
+    colourOf?: ((note: number) => string) | undefined;
     /** The ring round a key held here, as CSS takes a colour; `--cell-ui-key-held` by default. */
     tint?: string | undefined;
     /** The keys' height, as CSS takes it; the room given by default. */
     height?: string | undefined;
     /** The group's name for a screen reader. */
-    label?: string;
+    label?: string | undefined;
     /** The switcher's words. */
-    words?: { octave?: string; down?: string; up?: string };
+    words?: { octave?: string; down?: string; up?: string } | undefined;
   }
 
   let {

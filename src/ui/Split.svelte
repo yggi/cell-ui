@@ -15,10 +15,10 @@
     end,
   }: {
     /** Each part's share of the room, `[3, 2]` for three fifths and two. */
-    shares?: readonly [number, number];
-    min?: string;
-    gap?: Space;
-    label?: string;
+    shares?: readonly [number, number] | undefined;
+    min?: string | undefined;
+    gap?: Space | undefined;
+    label?: string | undefined;
     start: Snippet;
     end: Snippet;
   } = $props();

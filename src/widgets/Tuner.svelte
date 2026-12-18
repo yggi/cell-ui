@@ -15,22 +15,22 @@
   interface Props {
     tap: Tap;
     /** The reference A4, Hz. */
-    a4?: number;
+    a4?: number | undefined;
     /** A note to tune to however far (MIDI), or the nearest note when none. */
-    target?: number | null;
+    target?: number | null | undefined;
     /** Within this many cents is in tune. */
-    band?: number;
+    band?: number | undefined;
     /** How often to look, ms. */
-    every?: number;
+    every?: number | undefined;
     /** How many silent looks a reading stays. */
-    hold?: number;
-    name?: (midi: number) => string;
-    look?: string;
-    label?: string;
+    hold?: number | undefined;
+    name?: ((midi: number) => string) | undefined;
+    look?: string | undefined;
+    label?: string | undefined;
     /** What is read now, or null: for an app that tunes by it. */
-    tuning?: Tuning | null;
+    tuning?: Tuning | null | undefined;
     /** The main thread's time a look took, ms: the samples read and posted. */
-    onlook?: (ms: number) => void;
+    onlook?: ((ms: number) => void) | undefined;
   }
 
   let {

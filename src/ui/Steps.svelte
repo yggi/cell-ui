@@ -20,7 +20,7 @@
   }: {
     steps: readonly Step[];
     label: string;
-    busy?: boolean;
+    busy?: boolean | undefined;
     onstep: (id: string) => unknown;
     /** The step whose view is shown. */
     current?: string | undefined;
@@ -28,7 +28,7 @@
     onshow?: ((id: string) => unknown) | undefined;
     end?: Snippet | undefined;
     /** A done step's button's word, run again; its name and this word its label. */
-    again?: string;
+    again?: string | undefined;
   } = $props();
 </script>
 

@@ -20,13 +20,13 @@
   }: {
     items: readonly StatusItem[];
     /** The ids drawn large, their reading a figure and their level a bar. */
-    large?: readonly string[];
+    large?: readonly string[] | undefined;
     /** The sections, in order, each its id and title; a tile of no section listed stands in a last one with no title. */
-    groups?: readonly { readonly id: string; readonly title: string }[];
+    groups?: readonly { readonly id: string; readonly title: string }[] | undefined;
     /** Draws an icon by its name. */
-    glyph?: Snippet<[string]>;
+    glyph?: Snippet<[string]> | undefined;
     /** The ⋯ menu's name and its first item's, for a tile by its label. */
-    words?: { readonly more?: (label: string) => string; readonly open?: (label: string) => string };
+    words?: { readonly more?: (label: string) => string; readonly open?: (label: string) => string } | undefined;
   } = $props();
   const more = (l: string) => words.more?.(l) ?? `More for ${l}`;
   const opening = (l: string) => words.open?.(l) ?? `Open ${l}`;

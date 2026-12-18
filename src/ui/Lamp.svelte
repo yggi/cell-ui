@@ -22,12 +22,12 @@
     label: string;
     tone: Tone;
     /** At work: on a turning hairline. */
-    busy?: boolean;
+    busy?: boolean | undefined;
     says: string;
-    value?: string;
-    beat?: number;
+    value?: string | undefined;
+    beat?: number | undefined;
     /** A lamp that asks to look, once looked at: steady, not pulsing. */
-    seen?: boolean;
+    seen?: boolean | undefined;
     href?: string | undefined;
     onopen?: (() => void) | undefined;
   } = $props();

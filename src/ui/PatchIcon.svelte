@@ -28,11 +28,11 @@
   }: {
     sketch: PatchIconSketch;
     hue?: number | undefined;
-    width?: number;
-    height?: number;
+    width?: number | undefined;
+    height?: number | undefined;
     title?: string | undefined;
     /** Its name for a reader where it has no title. */
-    label?: string;
+    label?: string | undefined;
   } = $props();
 
   const W = 40;

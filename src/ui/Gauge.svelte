@@ -21,13 +21,13 @@
     label: string;
     tone: Tone;
     /** At work: on a turning hairline. */
-    busy?: boolean;
+    busy?: boolean | undefined;
     says: string;
-    value?: string;
+    value?: string | undefined;
     unit?: string | undefined;
     detail?: string | undefined;
     level?: number | undefined;
-    beat?: number;
+    beat?: number | undefined;
     href?: string | undefined;
   } = $props();
 </script>

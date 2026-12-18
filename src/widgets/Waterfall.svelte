@@ -10,14 +10,14 @@
   interface Props {
     tap: Tap;
     /** History shown, s. */
-    seconds?: number;
+    seconds?: number | undefined;
     /** A row every this many ms. */
-    rowMs?: number;
-    colour?: 'pitch' | 'ramp';
-    floor?: number;
-    look?: string;
-    label?: string;
-    onframe?: (ms: number) => void;
+    rowMs?: number | undefined;
+    colour?: 'pitch' | 'ramp' | undefined;
+    floor?: number | undefined;
+    look?: string | undefined;
+    label?: string | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let { tap, seconds = 8, rowMs = 40, colour = 'pitch', floor = -90, look = 'flat', label = 'Waterfall', onframe }: Props = $props();

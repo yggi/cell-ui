@@ -18,7 +18,7 @@
     /** What the choice is, for a reader. */
     label: string;
     onchange?: ((v: V) => void) | undefined;
-    small?: boolean;
+    small?: boolean | undefined;
   } = $props();
 
   let group = $state<HTMLDivElement>();

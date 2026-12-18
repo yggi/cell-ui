@@ -22,7 +22,7 @@
     live = false,
     whole = false,
   }: {
-    open?: boolean;
+    open?: boolean | undefined;
     /** What it is, for its sheet's heading and its buttons' names. */
     label: string;
     /** The small picture, tapped to open. */
@@ -30,17 +30,17 @@
     /** What the sheet holds. */
     large: Snippet;
     /** Beside the sheet's heading. */
-    head?: Snippet;
+    head?: Snippet | undefined;
     /** Beside the peek while it is small. */
-    children?: Snippet;
-    expand?: (label: string) => string;
-    close?: string;
+    children?: Snippet | undefined;
+    expand?: ((label: string) => string) | undefined;
+    close?: string | undefined;
     /** The sheet's body is the large snippet's to lay out, edge to edge and never scrolled: it keeps its own parts in view. */
-    fill?: boolean;
+    fill?: boolean | undefined;
     /** The peek is touched where it is, its badge a button of its own; `large` is then drawn in its place while open. */
-    live?: boolean;
+    live?: boolean | undefined;
     /** The sheet is the whole screen, edge to edge: a face played large (cell-universe decision 134). */
-    whole?: boolean;
+    whole?: boolean | undefined;
   } = $props();
 
   let sheet = $state<HTMLDialogElement>();

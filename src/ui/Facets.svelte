@@ -18,17 +18,17 @@
     name = (_facet: string, value: string) => value,
   }: {
     /** The button that clears every filter. */
-    clear?: string;
+    clear?: string | undefined;
     facets: readonly FacetShown[];
-    picked?: Picked;
-    query?: string;
+    picked?: Picked | undefined;
+    query?: string | undefined;
     /** How many the filters let through, and of how many. */
     shown: number;
     total: number;
-    label?: string;
-    noun?: string;
+    label?: string | undefined;
+    noun?: string | undefined;
     /** A value's word on its chip, where its value is not it. */
-    name?: (facet: string, value: string) => string;
+    name?: ((facet: string, value: string) => string) | undefined;
   } = $props();
 
   const any = $derived(query.trim() !== '' || Object.values(picked).some((v) => v.length > 0));

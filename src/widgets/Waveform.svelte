@@ -12,15 +12,15 @@
   interface Props {
     take: Take;
     /** Where playback is, seconds; none when it is still. */
-    playhead?: number;
+    playhead?: number | undefined;
     /** The seconds shown, `[from, to]`. */
-    view?: [number, number];
-    channel?: number;
-    look?: string;
-    label?: string;
+    view?: [number, number] | undefined;
+    channel?: number | undefined;
+    look?: string | undefined;
+    label?: string | undefined;
     /** An app's handles over the take (a selection, trim points), given the geometry: `fraction(g.x, seconds)`. */
-    overlay?: Snippet<[Geometry]>;
-    onframe?: (ms: number) => void;
+    overlay?: Snippet<[Geometry]> | undefined;
+    onframe?: ((ms: number) => void) | undefined;
   }
 
   let { take, playhead, view = $bindable(), channel = 0, look = 'flat', label = 'Waveform', overlay, onframe }: Props = $props();

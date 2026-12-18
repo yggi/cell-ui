@@ -15,12 +15,12 @@
     from: number;
     to: number;
     /** Where the edges may go, in the axis's unit; unbounded by default. */
-    bounds?: readonly [number, number];
-    onchange?: (from: number, to: number) => void;
+    bounds?: readonly [number, number] | undefined;
+    onchange?: ((from: number, to: number) => void) | undefined;
     /** Edges drawn, not handled: a second view of the same region. */
-    passive?: boolean;
-    label?: string;
-    format?: (v: number) => string;
+    passive?: boolean | undefined;
+    label?: string | undefined;
+    format?: ((v: number) => string) | undefined;
   }
 
   let { g, from, to, bounds = [-Infinity, Infinity], onchange, passive = false, label = 'Region', format = (v) => v.toFixed(3) }: Props = $props();

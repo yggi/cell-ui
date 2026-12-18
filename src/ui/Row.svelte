@@ -16,13 +16,13 @@
     children,
     ...rest
   }: {
-    gap?: Space;
-    align?: 'start' | 'center' | 'end' | 'baseline' | 'stretch';
-    justify?: 'start' | 'center' | 'end' | 'space-between';
-    wrap?: boolean;
-    tag?: string;
-    class?: string;
-    children?: Snippet;
+    gap?: Space | undefined;
+    align?: 'start' | 'center' | 'end' | 'baseline' | 'stretch' | undefined;
+    justify?: 'start' | 'center' | 'end' | 'space-between' | undefined;
+    wrap?: boolean | undefined;
+    tag?: string | undefined;
+    class?: string | undefined;
+    children?: Snippet | undefined;
   } & HTMLAttributes<HTMLElement> = $props();
 </script>
 
