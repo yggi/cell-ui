@@ -24,7 +24,7 @@ Judgment (nothing checks these; you do):
 - **A view never blocks audio**, and a slow frame degrades a picture, never the page (decision 004 when it lands).
 - **No runtime dependencies**; Svelte 5 is a peer. A dependency for the demo or the tools names its reason in a decision.
 - **A view knows no app**: it takes taps, buffers, events and plain props, never an app's context, store or theory; colours come from `--cell-ui-*` tokens an app maps.
-- **A release is a tag** (`vX.Y.Z`, the owner's); consumers pin it, never a branch.
+- **A release is a tag** (`vX.Y.Z`, the owner's); consumers pin it, never a branch; `package.json`'s version is set to it before it is cut, since a consumer's lockfile records that version and Cell studio's checks it against the tag.
 - **A word another project uses differently is written in the hub's glossary** before a file here carries it (the charter's rule 11).
 - A decision with a rationale gets `docs/decisions/NNN-slug.md` and a line in `docs/MEMORY.md`.
 - Code lifted from a sibling says where from in its first comment (`Lifted from yggi/<repo> <path> @ <commit>`).
