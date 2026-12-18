@@ -11,7 +11,7 @@ cell-ui is the family's shared views and components, Svelte 5, complementing [we
 
 - **`src/dsp/`** (`@yggi/cell-ui/dsp`): pure, no DOM, no Node, no timers (`tsconfig.pure.json` typechecks it with no host types; `tools/purity.test.ts` shows the gate fires).
 - **`src/web/`** (`@yggi/cell-ui/web`): what the browser hands the views (taps, the one frame loop, canvas and tokens, the analysis worker); no Svelte.
-- **`src/widgets/`** (`@yggi/cell-ui/widgets`): the Svelte 5 views; may import dsp and web, never the other way.
+- **`src/widgets/`** (`@yggi/cell-ui/widgets`): the Svelte 5 views; may import dsp, web and ui, never the other way.
 - **`src/ui/`** (`@yggi/cell-ui/ui`, decision 009): the controls, marks and layout set, no audio; imports nothing but itself and Svelte, styled by `UI_TOKENS` with defaults in `controls.css` (`tools/ui.test.ts`); lifted from cell-universe's staged `src/ui/` tier by tier.
 - **`demo/`**: the dev page; never exported.
 

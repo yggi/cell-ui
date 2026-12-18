@@ -48,6 +48,50 @@ try {
   for (const [i, name] of chord.entries()) await keys.getByRole('button', { name, exact: true }).dispatchEvent('pointerup', { pointerId: 10 + i, pointerType: 'touch' });
   check((await pressed()) === '', `each lets go as its finger lifts: "${await pressed()}"`);
 
+  // A finger sliding: down on C4, across D4 to E4, each struck and let go in turn (decision 011).
+  const at = async (name, along = 0.9) => {
+    const b = await keys.getByRole('button', { name, exact: true }).boundingBox();
+    return { clientX: b.x + b.width / 2, clientY: b.y + b.height * along };
+  };
+  const surface = keys.locator('.cell-ui-keys');
+  const heard = [];
+  await page.exposeFunction('heard', (s) => heard.push(s));
+  await surface.evaluate((el) =>
+    new MutationObserver(() => window.heard(el.closest('section').querySelector('[data-pressed]').getAttribute('data-pressed'))).observe(
+      el.closest('section').querySelector('[data-pressed]'),
+      { attributes: true },
+    ),
+  );
+  await surface.dispatchEvent('pointerdown', { pointerId: 20, pointerType: 'touch', button: 0, ...(await at('C4')) });
+  await surface.dispatchEvent('pointermove', { pointerId: 20, pointerType: 'touch', ...(await at('D4')) });
+  await surface.dispatchEvent('pointermove', { pointerId: 20, pointerType: 'touch', ...(await at('E4')) });
+  await surface.dispatchEvent('pointerup', { pointerId: 20, pointerType: 'touch', ...(await at('E4')) });
+  check(heard.join(',') === '60,62,64,', `a finger slides C4, D4, E4, each let go as the next sounds: ${heard.join(',')}`);
+
+  // Two fingers on one key: it sounds until the last lifts.
+  await surface.dispatchEvent('pointerdown', { pointerId: 21, pointerType: 'touch', button: 0, ...(await at('A4')) });
+  await surface.dispatchEvent('pointerdown', { pointerId: 22, pointerType: 'touch', button: 0, ...(await at('A4')) });
+  await surface.dispatchEvent('pointerup', { pointerId: 21, pointerType: 'touch', ...(await at('A4')) });
+  check((await pressed()).includes('69'), 'two fingers on A4: one lifts, it still sounds');
+  await surface.dispatchEvent('pointerup', { pointerId: 22, pointerType: 'touch', ...(await at('A4')) });
+  check((await pressed()) === '', 'the last lifts, it lets go');
+
+  // Shown and sounding drawn apart: a score's notes faint, MIDI in full.
+  await keys.getByLabel('Shown to read').check();
+  await keys.getByLabel('Sounding from elsewhere').check();
+  await page.waitForTimeout(500);
+  const lit = await keys
+    .locator('.cell-ui-keys button')
+    .evaluateAll((els) => ({ shown: els.filter((e) => e.classList.contains('shown')).length, on: els.filter((e) => e.classList.contains('on')).length }));
+  check(lit.shown >= 1 && lit.on === 1, `notes to read lit faintly (${lit.shown}), one sounding lit full (${lit.on})`);
+  await keys.getByLabel('Shown to read').uncheck();
+  await keys.getByLabel('Sounding from elsewhere').uncheck();
+
+  // The switcher: an octave up moves the span by 12.
+  await keys.getByRole('button', { name: 'Octave up' }).click();
+  check((await keys.getByRole('button', { name: 'C6', exact: true }).count()) === 1, 'an octave up shows C6');
+  await keys.getByRole('button', { name: 'Octave down' }).click();
+
   // One tab stop: the arrows move along, Enter plays the key focused, at 100 with velocity off.
   await keys.getByLabel('Velocity from where a key is struck').uncheck();
   await keys.getByRole('button', { name: 'C4', exact: true }).focus();
@@ -62,6 +106,22 @@ try {
   const tabStops = await keys.locator('button[tabindex="0"]').count();
   check(tabStops === 1, `the keys are one tab stop (${tabStops})`);
   if (process.env.SHOTS) await keys.screenshot({ path: join(process.env.SHOTS, 'keys.png') });
+
+  // The pads: two struck at once, the lower louder; a finger sliding to the next strikes it.
+  const padSection = page.locator('section', { has: page.getByRole('heading', { name: 'Pads' }) });
+  const padsEl = padSection.locator('.cell-ui-pads');
+  const pad = async (name, along) => {
+    const b = await padSection.getByRole('button', { name, exact: false }).first().boundingBox();
+    return { clientX: b.x + b.width / 2, clientY: b.y + b.height * along };
+  };
+  await padsEl.dispatchEvent('pointerdown', { pointerId: 30, pointerType: 'touch', button: 0, ...(await pad('Drum 1,', 0.95)) });
+  const padLast = async () => padSection.locator('[data-pad-last]').getAttribute('data-pad-last');
+  check(/^36 v12\d$/.test(await padLast()), `a pad struck low is loud: ${await padLast()}`);
+  await padsEl.dispatchEvent('pointermove', { pointerId: 30, pointerType: 'touch', ...(await pad('Drum 2,', 0.1)) });
+  check(/^37 v[34]\d$/.test(await padLast()), `sliding onto the next strikes it, high and soft: ${await padLast()}`);
+  await padsEl.dispatchEvent('pointerup', { pointerId: 30, pointerType: 'touch', ...(await pad('Drum 2,', 0.1)) });
+  check((await pressed()) === '', 'the pads let go');
+  if (process.env.SHOTS) await padSection.screenshot({ path: join(process.env.SHOTS, 'pads.png') });
 
   // The roll: a tap on a note finds it.
   const rolls = page.locator('section', { has: page.getByRole('heading', { name: 'Piano roll' }) });

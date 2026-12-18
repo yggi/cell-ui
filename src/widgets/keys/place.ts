@@ -1,6 +1,8 @@
 // Where keys sit (yggi/cell-ui#10): a playing keyboard's keys placed across by webmidi's `keyboardLayout` (the app's,
 // passed in: cell-ui has no runtime dependency), a roll's keys one a row, down; a roving tabindex over them. Pure.
-// roveTo lifted from yggi/cell-studio src/ui/roving.ts @ c9da3f3.
+// roveTo lifted from yggi/cell-studio src/ui/roving.ts @ c9da3f3. keyboardLayout, fitSpan, shiftSpan and spanOf lifted
+// from yggi/cell-universe src/ui/keyboard.ts @ d3fd386 (keyboardLayout there from yggi/webmidi src/core/keyboard.ts @
+// v0.18.0), so the keys place a span themselves where the app gives none (decision 011).
 
 /** A key: its note, whether black, where it sits along the keys and how much of them it takes, in percent. */
 export interface KeyPlace {
@@ -70,4 +72,63 @@ export function roveTo<T>(items: readonly T[], at: T, key: string): T | null {
   if (i < 0 || !items.length) return null;
   const to = key === 'ArrowRight' || key === 'ArrowDown' ? i + 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? i - 1 : key === 'Home' ? 0 : key === 'End' ? items.length - 1 : null;
   return to === null ? null : items[Math.max(0, Math.min(items.length - 1, to))]!;
+}
+
+/** The keys `low` to `high` (MIDI notes) across, in percent over the white keys' width; a black key straddles the line after its white. */
+export function keyboardLayout(low: number, high: number): AcrossLayout[] {
+  const whites: number[] = [];
+  for (let note = low; note <= high; note++) if (!isBlack(note)) whites.push(note);
+  const width = 100 / Math.max(1, whites.length);
+  const layout: AcrossLayout[] = [];
+  for (let note = low; note <= high; note++) {
+    if (!isBlack(note)) layout.push({ note, black: false, left: whites.indexOf(note) * width, width });
+    else layout.push({ note, black: true, left: (whites.indexOf(note - 1) + 1) * width - width * 0.3, width: width * 0.6 });
+  }
+  return layout;
+}
+
+/** The fewest and most octaves a span of keys shows. */
+export const OCTAVES_MIN = 1;
+export const OCTAVES_MAX = 8;
+/** The narrowest a white key is drawn, in px: for a mouse, and for a finger. */
+export const KEY_MIN = { fine: 28, coarse: 44 } as const;
+
+/** The white keys from `low` to `high`. */
+export function whitesIn(low: number, high: number): number {
+  let n = 0;
+  for (let note = low; note <= high; note++) if (!isBlack(note)) n++;
+  return n;
+}
+
+/** A span of keys from C to C, inside MIDI's 0 … 127. */
+export interface Span {
+  readonly low: number;
+  readonly high: number;
+}
+
+/**
+ * The span shown in `width` px of a span wanted: all of it where each white key is at least `min` px, else as many whole
+ * octaves as fit (at least one) about the wanted span's middle, so a span shrinks before its keys do.
+ */
+export function fitSpan(wanted: Span, width: number, min: number = KEY_MIN.fine): Span {
+  if (!(width > 0) || whitesIn(wanted.low, wanted.high) * min <= width) return wanted;
+  const octaves = Math.max(OCTAVES_MIN, Math.floor((width / min - 1) / 7));
+  if (octaves >= Math.round((wanted.high - wanted.low) / 12)) return wanted;
+  const middle = (wanted.low + wanted.high) / 2;
+  const low = Math.max(0, Math.min(120 - 12 * octaves, 12 * Math.round((middle - 6 * octaves) / 12)));
+  return { low, high: Math.min(127, low + 12 * octaves) };
+}
+
+/** A span moved by `by` octaves, or itself where that would leave MIDI's notes. */
+export function shiftSpan(span: Span, by: number): Span {
+  const low = span.low + 12 * by;
+  const high = span.high + 12 * by;
+  return low < 0 || high > 127 ? span : { low, high };
+}
+
+/** A span of `octaves` octaves (1 to 8) from the C of `octave` (4: middle C's). */
+export function spanOf(octave: number, octaves: number): Span {
+  const n = Math.max(OCTAVES_MIN, Math.min(OCTAVES_MAX, Math.round(octaves)));
+  const low = Math.max(0, Math.min(120 - 12 * n, 12 * (Math.round(octave) + 1)));
+  return { low, high: Math.min(127, low + 12 * n) };
 }

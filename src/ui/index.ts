@@ -18,6 +18,7 @@ export { COARSE, nudgeOf, STEP, stepIndex, stepValue } from './keys';
 export { clamp, signed } from './num';
 export { follow } from './pointer';
 export { space, type Space } from './space';
+export { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Strike, type Struck } from './surface.svelte';
 export { UI_TOKENS, type UiToken } from './tokens';
 export type { Tone } from './tone';
 export { typing } from './typing';

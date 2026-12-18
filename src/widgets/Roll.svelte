@@ -12,6 +12,7 @@
   import { indexNotes, noteAt, type NoteEvent } from '../dsp/notes';
   import { rollSpec } from '../dsp/plot';
   import type { Geometry } from '../web/render';
+  import type { Struck } from '../ui/surface.svelte';
   import Keys from './Keys.svelte';
   import { chromaticRows, keysDown, noteName } from './keys/place';
   import Plot from './Plot.svelte';
@@ -30,10 +31,12 @@
     playhead?: number;
     /** The keys beside the rows. */
     keys?: boolean;
-    /** Rows sounding now, from anywhere: lit on the keys. */
-    held?: ReadonlySet<number>;
-    onpress?: (note: number, velocity: number) => void;
-    onrelease?: (note: number) => void;
+    /** Rows sounding now, from elsewhere: lit full on the keys. */
+    sounding?: ReadonlySet<number>;
+    /** Rows to read (the notes coming): lit faintly on the keys. */
+    shown?: ReadonlySet<number>;
+    /** A key struck or let go (decision 011); without it the keys only light. */
+    onnote?: (e: Struck) => void;
     /** A tap on the roll (not a drag): the app's to make an edit of. */
     onpick?: (pick: RollPick) => void;
     name?: (note: number) => string;
@@ -52,9 +55,9 @@
     duration,
     playhead,
     keys = true,
-    held,
-    onpress,
-    onrelease,
+    sounding,
+    shown: toRead,
+    onnote,
     onpick,
     name = noteName,
     colour = 'pitch',
@@ -123,7 +126,7 @@
 </script>
 
 <div class="cell-ui-roll">
-  {#if keys}<Keys keys={rows} direction="down" {held} {onpress} {onrelease} {name} label="{label}: its keys" />{/if}
+  {#if keys}<Keys keys={rows} direction="down" {sounding} shown={toRead} {onnote} {name} label="{label}: its keys" />{/if}
   <div
     class="roll"
     bind:this={el}

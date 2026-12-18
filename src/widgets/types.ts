@@ -13,3 +13,12 @@ export interface RollPick {
   readonly index: number;
   readonly note?: import('../dsp/notes').NoteEvent;
 }
+
+/** A pad (decision 011): the note it plays, what is printed on it, and what it was last read to hold. */
+export interface Pad {
+  readonly note: number;
+  /** What is printed on it (`Drum 1`, `A 1`); its note's number where none. */
+  readonly label?: string;
+  /** Its sound's name, where known. */
+  readonly name?: string;
+}
