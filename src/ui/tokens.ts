@@ -3,7 +3,7 @@
 // them, each with its dark default in `controls.css` and its light one under `.cell-ui-light`; an app maps its own.
 // Beside the views' tokens (`web/tokens.ts`, decision 003), which they do not repeat. A token a later component needs
 // (a rail's) comes with that component, named then. `--cell-ui-spectrum` is the twelve pitch classes' hues of the hub's
-// pitch-colour v1 as a gradient, C to C (decision 012), held to `dsp/pitch-colour.ts` by `tools/ui.test.ts`.
+// pitch-colour v2 at the fourth octave as a gradient, C to C (decision 012), held to `dsp/pitch-colour.ts` by `tools/ui.test.ts`.
 export const UI_TOKENS = [
   '--cell-ui-field',
   '--cell-ui-panel',
