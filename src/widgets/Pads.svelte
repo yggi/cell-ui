@@ -4,7 +4,7 @@
   // 1 to 64 pads, `columns` to a row (4 where unsaid, fewer for fewer pads, 8 past 16), each its note. Played as the keys
   // are: a finger each, a finger sliding strikes each pad it crosses, struck lower louder or every pad at one velocity,
   // Space or Enter on the focused one. `shown` lit faintly, what sounds (the pads held here, `sounding` from elsewhere)
-  // lit full in the `tint`. It says what is struck and let go (`onnote`) and plays nothing.
+  // lit full in the `tint`. Each pad is `--cell-ui-unit` square. It says what is struck and let go (`onnote`) and plays nothing.
   import { Touches, type Struck, type Strike } from '../ui/surface.svelte';
   import type { Pad } from './types';
 
@@ -94,9 +94,9 @@
     user-select: none;
     -webkit-user-select: none;
     display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    gap: var(--cell-ui-space-3, 0.4rem);
-    max-width: calc(var(--cols) * 6.5rem);
+    /* a pad's side the control unit (the ui layer's, decision 010), so a panel sizing its cells by it sizes the pads */
+    grid-template-columns: repeat(var(--cols), var(--cell-ui-unit, 52px));
+    gap: 8px;
   }
   .pad {
     aspect-ratio: 1;
