@@ -5,7 +5,7 @@
   decision 178) and yggi/webmidi src/ui/panels/Keys.svelte @ v0.18.0. A span (`low` to `high`) it places itself, as
   many whole octaves as fit before a white key is narrower than a finger (28 px for a mouse, 44 on touch) unless
   `fit` is off, moved by octaves on its own switcher; or `keys` the app places (webmidi's layout, a roll's rows down).
-  Played on the surface's core (`ui/surface.svelte.ts`): a finger each, a finger sliding plays each key it crosses,
+  Played on the surface's core (`ui/surface.ts`): a finger each, a finger sliding plays each key it crosses,
   struck lower louder (a black key measured on its own length), two fingers on one key until the last lifts. Two
   things are drawn apart: `shown`, notes to read, lit faintly; and what sounds, the keys held here and `sounding`
   from elsewhere, lit full, each in its pitch's colour (the hub's pitch-colour v1); a key held here ringed besides, a
@@ -16,7 +16,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { pitchHex } from '../dsp/pitch-colour';
   import Glyph from '../ui/Glyph.svelte';
-  import { Touches, type Struck, type Strike } from '../ui/surface.svelte';
+  import { Touches, type Struck, type Strike } from '../ui/surface';
   import { KEY_TOKENS } from '../web/tokens';
   import { fitSpan, KEY_MIN, keyboardLayout, keysAcross, noteName, roveTo, shiftSpan, type KeyPlace, type Span } from './keys/place';
 
@@ -85,9 +85,12 @@
   const span = $derived(fit ? fitSpan(wanted, width, coarse.current ? KEY_MIN.coarse : KEY_MIN.fine) : wanted);
   const placed = $derived(keys ?? keysAcross(keyboardLayout(span.low, span.high)));
 
+  // the notes held here, mirrored from the surface's core
+  let held = $state<ReadonlySet<number>>(new Set());
   const touches = new Touches(
     () => onnote,
     () => velocity,
+    (n) => (held = n),
   );
   // the keys changing, or the keys going, lets every note held here go
   $effect(() => {
@@ -112,7 +115,7 @@
     return true;
   }
 
-  const isOn = (n: number) => touches.holds(n) || !!sounding?.has(n);
+  const isOn = (n: number) => held.has(n) || !!sounding?.has(n);
   const shows = (k: KeyPlace) => k.label ?? (!across || ((k.note % 12) + 12) % 12 === 0 ? name(k.note) : '');
   const C = (n: number) => `C${Math.floor(n / 12) - 1}`;
   const defaults = Object.entries(KEY_TOKENS)
@@ -148,7 +151,7 @@
           class:first={key.first}
           class:on={isOn(key.note)}
           class:shown={!isOn(key.note) && !!shown?.has(key.note)}
-          class:mine={touches.holds(key.note)}
+          class:mine={held.has(key.note)}
           class:dot={marked?.has(key.note)}
           style={across ? `left: ${key.at}%; width: ${key.size}%` : `top: ${key.at}%; height: ${key.size}%`}
           style:--swatch={colourOf(key.note)}
@@ -184,6 +187,8 @@
 
 <style>
   .cell-ui-keyboard {
+    /* its keys are placed absolutely, so it takes its width from its room, never from them (a centring column) */
+    width: 100%;
     --white: var(--cell-ui-key-white, var(--cell-ui-default-key-white));
     --black: var(--cell-ui-key-black, var(--cell-ui-default-key-black));
     --ink: var(--cell-ui-key-ink, var(--cell-ui-default-key-ink));

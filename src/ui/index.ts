@@ -42,7 +42,7 @@ export { default as TabList } from './TabList.svelte';
 export { default as Tabs } from './Tabs.svelte';
 export { default as Toggle } from './Toggle.svelte';
 export { default as XYPad } from './XYPad.svelte';
-export { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Strike, type Struck } from './surface.svelte';
+export { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Strike, type Struck } from './surface';
 export type { Tone } from './tone';
 export { clamp, signed } from './num';
 export { COARSE, nudgeOf, STEP, stepIndex, stepValue } from './keys';

@@ -1,6 +1,6 @@
 // The surface's core (decision 011): fingers, slides, velocity and keys, on a fake of regions 10 px wide side by side.
 import { describe, expect, it } from 'vitest';
-import { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Struck, type Strike } from './surface.svelte';
+import { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Struck, type Strike } from './surface';
 
 /** A surface of regions, each 10 px wide and 100 tall from x = 0, note 60 the first; `along` 'x' on each where asked. */
 function surface(notes = [60, 61, 62, 63], { along = 'y', throws = false } = {}) {

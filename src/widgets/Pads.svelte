@@ -5,7 +5,7 @@
   // are: a finger each, a finger sliding strikes each pad it crosses, struck lower louder or every pad at one velocity,
   // Space or Enter on the focused one. `shown` lit faintly, what sounds (the pads held here, `sounding` from elsewhere)
   // lit full in the `tint`. Each pad is `--cell-ui-unit` square. It says what is struck and let go (`onnote`) and plays nothing.
-  import { Touches, type Struck, type Strike } from '../ui/surface.svelte';
+  import { Touches, type Struck, type Strike } from '../ui/surface';
   import type { Pad } from './types';
 
   /** The most pads drawn. */
@@ -39,15 +39,18 @@
 
   const drawn = $derived(pads.slice(0, MOST));
   const cols = $derived(Math.max(1, Math.min(8, Math.round(columns ?? (drawn.length <= 4 ? drawn.length : drawn.length <= 16 ? 4 : 8)))));
+  // the notes held here, mirrored from the surface's core
+  let held = $state<ReadonlySet<number>>(new Set());
   const touches = new Touches(
     () => onnote,
     () => velocity,
+    (n) => (held = n),
   );
   $effect(() => {
     void drawn;
     return touches.letGo;
   });
-  const isOn = (n: number) => touches.holds(n) || !!sounding?.has(n);
+  const isOn = (n: number) => held.has(n) || !!sounding?.has(n);
   const face = (p: Pad) => p.label ?? String(p.note);
 </script>
 

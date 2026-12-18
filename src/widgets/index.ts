@@ -16,7 +16,7 @@ export { default as Ramps } from './edit/Ramps.svelte';
 export { default as Region } from './edit/Region.svelte';
 export { default as Keys } from './Keys.svelte';
 export { default as Pads } from './Pads.svelte';
-export { FINGERS, SOFTEST, velocityAt, type Struck, type Strike } from '../ui/surface.svelte';
+export { FINGERS, SOFTEST, velocityAt, type Struck, type Strike } from '../ui/surface';
 export { default as Roll } from './Roll.svelte';
 export { default as Tuner } from './Tuner.svelte';
 export {
