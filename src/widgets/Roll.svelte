@@ -12,7 +12,7 @@
   import { indexNotes, noteAt, type NoteEvent } from '../dsp/notes';
   import { rollSpec } from '../dsp/plot';
   import type { Geometry } from '../web/render';
-  import type { Struck } from '../ui/surface.svelte';
+  import type { Struck } from '../ui/surface';
   import Keys from './Keys.svelte';
   import { chromaticRows, keysDown, noteName } from './keys/place';
   import Plot from './Plot.svelte';

@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { pitchHue } from '../src/dsp/pitch-colour';
 import { UI_TOKENS } from '../src/ui/tokens';
 import { KEY_TOKENS, TOKENS } from '../src/web/tokens';
 
@@ -33,5 +34,11 @@ describe('the ui layer (decision 009)', () => {
     for (const t of UI_TOKENS) expect(defaults, `${t}'s default`).toContain(`${t}:`);
     expect(UI_TOKENS.filter((t) => [...TOKENS, ...Object.keys(KEY_TOKENS)].includes(t))).toEqual([]);
     expect(new Set(UI_TOKENS).size).toBe(UI_TOKENS.length);
+  });
+
+  it('hues the hairline’s spectrum by the hub’s pitch-colour v1 (decision 012)', () => {
+    const spectrum = /--cell-ui-spectrum:\s*linear-gradient\(([^;]*)\);/.exec(read('controls.css'))![1]!;
+    const hues = [...spectrum.matchAll(/hsl\(([\d.]+) /g)].map((m) => Number(m[1]));
+    expect(hues).toEqual([...Array.from({ length: 12 }, (_, i) => pitchHue(i)), 360]);
   });
 });

@@ -1,4 +1,4 @@
-// Lifted from yggi/cell-universe src/ui/surface.svelte.ts @ d3fd386 (its decisions 178 and 179), with the bookkeeping
+// Lifted from yggi/cell-universe src/ui/surface.svelte.ts @ d3fd386, its state made a callback (its decisions 178 and 179), with the bookkeeping
 // of yggi/cell-ui src/widgets/keys/fingers.ts @ d0ae24b (itself from yggi/cell-studio src/ui/fingers.ts @ c9da3f3).
 // A surface played by hand (decision 011): the one core under the keys and the pads. Its regions are its elements
 // that carry a note (`data-note`), wherever and however they are drawn, so a geometry is only a layout of them. Every
@@ -44,18 +44,23 @@ function regionAt(within: HTMLElement, x: number, y: number): { note: number; al
 
 /** The fingers on a surface: what each holds, and the notes held here. */
 export class Touches {
-  /** The notes held here now, by a finger or a key. */
-  notes = $state<ReadonlySet<number>>(new Set());
+  /** The notes held here now, by a finger or a key; a component mirrors it in its own state by `onheld`. */
+  notes: ReadonlySet<number> = new Set();
   // which pointer (or key of the computer's: below 0) holds which note (-1: down, off every region), and how many hold each note
   readonly #held = new Map<number, number>();
   readonly #count = new Map<number, number>();
   readonly #say: () => ((e: Struck) => void) | undefined;
   readonly #strike: () => Strike;
+  readonly #onheld: ((notes: ReadonlySet<number>) => void) | undefined;
 
-  /** `say` and `strike` are read at each event, so a surface's handler and velocity may change. */
-  constructor(say: () => ((e: Struck) => void) | undefined, strike: () => Strike = () => 'along') {
+  /**
+   * `say` and `strike` are read at each event, so a surface's handler and velocity may change; `onheld` hears the notes
+   * held as they change. Plain TypeScript, no runes, so a consumer's dependency optimizer takes it as any module.
+   */
+  constructor(say: () => ((e: Struck) => void) | undefined, strike: () => Strike = () => 'along', onheld?: (notes: ReadonlySet<number>) => void) {
     this.#say = say;
     this.#strike = strike;
+    this.#onheld = onheld;
   }
 
   /** Whether a note is held here. */
@@ -65,6 +70,7 @@ export class Touches {
     this.#held.set(id, note);
     this.#count.set(note, (this.#count.get(note) ?? 0) + 1);
     this.notes = new Set(this.#count.keys());
+    this.#onheld?.(this.notes);
     this.#say()?.({ note, velocity, on: true });
   }
 
@@ -77,6 +83,7 @@ export class Touches {
     if (left > 0) return void this.#count.set(note, left);
     this.#count.delete(note);
     this.notes = new Set(this.#count.keys());
+    this.#onheld?.(this.notes);
     this.#say()?.({ note, velocity: 0, on: false });
   }
 
