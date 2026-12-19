@@ -1,8 +1,8 @@
 {
-  "lifted": "Lifted from yggi/music-commons contracts/face/vectors.json @ ecf80f1",
+  "lifted": "Lifted from yggi/music-commons contracts/face/vectors.json @ 15e8620",
   "contract": "face",
   "version": 1,
-  "lifted": "fifth is in lifted.json",
+  "more": "fifth is in lifted.json",
   "faces": {
     "phone": {
       "choices": [
