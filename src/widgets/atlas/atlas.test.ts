@@ -1,5 +1,6 @@
 // Lifted from yggi/cell-universe src/ui/atlas.test.ts @ ade2198.
 import { describe, expect, it } from 'vitest';
+import { maxChroma, oklchRgb } from '../../dsp/pitch-colour';
 import {
   between,
   fitting,
@@ -175,8 +176,11 @@ describe('a waveform inside a mark', () => {
   it('is tinted along its time by its shade, grey where it casts none', () => {
     const stops = shadeStops(Uint8Array.from([0, 255, 128, 0]));
     expect(stops.map((s) => s.at)).toEqual([0, 1]);
-    expect(stops[0]!.colour).toBe('hsl(0 85% 66%)');
-    expect(stops[1]!.colour).toMatch(/ 0% 66%\)$/);
+    // hue 0 at full strength is the ring's colour at 0.66 lightness; no strength a grey
+    const [r, g, b] = oklchRgb(0.66, maxChroma(0.66, 0), 0);
+    expect(stops[0]!.colour).toBe(`rgb(${r} ${g} ${b})`);
+    const grey = /rgb\((\d+) (\d+) (\d+)\)/.exec(stops[1]!.colour)!.slice(1).map(Number);
+    expect(Math.max(...grey) - Math.min(...grey)).toBeLessThanOrEqual(1);
   });
 });
 

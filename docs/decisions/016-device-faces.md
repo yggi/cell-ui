@@ -13,6 +13,7 @@ Here, "face" is that layout; 014's "faces" are the marks a device's state is dra
 - `ui/face.ts` is the contract: the `Face<P>` shape (a part any panel-like `P`, webmidi's `Panel` in cell-universe), `faceProblems`, `layoutFace`, `layoutPanel` and `partColumns`, run against a copy of its vectors and fifth's face (`face.vectors.json`, `face.lifted.json`).
 - `ui/DeviceFace.svelte`, lifted from cell-universe: the choice keys, idle keys, the screen line and the parts; a part drawn by the app's `part` snippet and the screen line by `screen`, so it knows no MIDI and no webmidi; the choice a bindable `value`, `onchange` told the choice left so an app silences what it held.
 - It fits its pane by CSS's grid, as cell-universe drew it; given a `size` it is a preview at the device's own pixels, each area where `layoutFace` puts it, with the device's `gap` and `auto` widths.
+- The atlas's shade (`shadeStops`, 014) draws its hues in OKLCH as pitch-colour v2 does (015), a strength its share of the most vivid chroma, since the hues it is given are v2's; it was the last view drawing a pitch's hue as HSL.
 - `tools/faces/e2e.mjs` checks a choice and the preview's areas against the contract on the demo.
 
 ## Consequences

@@ -4,6 +4,7 @@
 // finds a balance for any number of points: at most `max` marks on the screen, the nearest groups made clusters until
 // there are no more; each mark as large as the space it has allows; overlapping marks pushing each other free while a
 // spring pulls each back to its place, and what can't get free a cluster. Pure: nothing here draws.
+import { maxChroma, oklchRgb } from '../../dsp/pitch-colour';
 
 /** One point: where it stands, how long it lasts, its colour, its outline's weight (0 to 1). */
 export interface AtlasPoint {
@@ -694,14 +695,30 @@ export function wavePath(peaks: ArrayLike<number>, cx: number, cy: number, w: nu
   return d;
 }
 
+/** The most vivid chroma at each of 256 hues of the turn, for one lightness: worked out once a lightness. */
+const vivid = new Map<number, Float32Array>();
+function vividAt(L: number): Float32Array {
+  let t = vivid.get(L);
+  if (!t) {
+    t = new Float32Array(256);
+    for (let i = 0; i < 256; i++) t[i] = maxChroma(L, (i / 256) * 360);
+    vivid.set(L, t);
+  }
+  return t;
+}
+
 /**
  * A shade's stops for a gradient along a waveform: each column's hue (0–255 of the turn) and strength (0–255), two
- * bytes a column, as CSS colours from grey to its hue at `light` % lightness.
+ * bytes a column, as colours from grey to its hue at `light` % lightness, in OKLCH as the hub's pitch-colour v2 draws
+ * a hue (decision 015): its chroma the strength's share of the most vivid sRGB shows there.
  */
 export function shadeStops(shade: ArrayLike<number>, light = 66): { readonly at: number; readonly colour: string }[] {
   const n = Math.floor(shade.length / 2);
-  return Array.from({ length: n }, (_, i) => ({
-    at: n > 1 ? i / (n - 1) : 0,
-    colour: `hsl(${((shade[i * 2]! / 255) * 360).toFixed(0)} ${Math.round((shade[i * 2 + 1]! / 255) * 85)}% ${light}%)`,
-  }));
+  const L = light / 100;
+  const table = vividAt(L);
+  return Array.from({ length: n }, (_, i) => {
+    const h = shade[i * 2]! & 255;
+    const [r, g, b] = oklchRgb(L, (table[h]! * shade[i * 2 + 1]!) / 255, (h / 256) * 360);
+    return { at: n > 1 ? i / (n - 1) : 0, colour: `rgb(${r} ${g} ${b})` };
+  });
 }
