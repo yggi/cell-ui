@@ -1,6 +1,7 @@
 // Tier 4 of the ui layer and the widgets lifted with it (decision 014) in headless Chromium, on the demo: a lamp that
 // asks to look steadied once opened, a status tile's ⋯ menu, the transposition's steps and semitones, the recorder's
-// trigger moved by its keys and its clip latched and cleared, the lanes drawing, the atlas zoomed and a sound chosen.
+// trigger moved by its keys and its clip latched and cleared, the lanes drawing, the atlas zoomed and a sound chosen;
+// a device's face (decision 016) choosing, and at its own size laid out as the face contract's vectors say.
 // By hand, not in verify (about 15 s):
 //   node tools/faces/e2e.mjs        (starts Vite on a free port, and stops it)
 
@@ -42,6 +43,29 @@ try {
   await transpose.getByRole('button', { name: 'A semitone up' }).click();
   const figure = await transpose.getByLabel('Transpose, in semitones').textContent();
   check(figure === '+8', `a fifth and a semitone up reads +8: ${figure}`);
+
+  // A device's face: a choice key shows its part in both, and at 320 x 240 each area is where the contract puts it.
+  const fits = faces.getByLabel('The face fitting its pane');
+  const sized = faces.getByLabel('The face at 320 by 240');
+  await fits.getByRole('radio', { name: 'Lab' }).click();
+  check((await sized.getByRole('radio', { name: 'Lab' }).getAttribute('aria-checked')) === 'true', 'a choice made on one face is made on the other');
+  check(await fits.getByText('Wheel 3').isVisible(), "the choice's part is drawn");
+  const boxes = await sized.locator('.face > .area').evaluateAll((as) =>
+    as.map((a) => {
+      const r = a.getBoundingClientRect(),
+        f = a.parentElement.getBoundingClientRect();
+      return [r.x - f.x - 1, r.y - f.y - 1, r.width, r.height].map(Math.round);
+    }),
+  );
+  check(
+    JSON.stringify(boxes) ===
+      JSON.stringify([
+        [0, 0, 320, 44],
+        [0, 48, 320, 140],
+        [0, 192, 320, 44],
+      ]),
+    `the areas at 320 x 240 are the contract's: ${JSON.stringify(boxes)}`,
+  );
 
   const live = page.locator('section.sheet', { has: page.getByRole('heading', { name: 'Live and the atlas' }) });
   await live.scrollIntoViewIfNeeded();

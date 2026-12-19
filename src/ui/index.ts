@@ -28,6 +28,7 @@ export { default as KeyList } from './KeyList.svelte';
 export { default as Knob } from './Knob.svelte';
 export { default as Lamp } from './Lamp.svelte';
 export { default as LedGrid } from './LedGrid.svelte';
+export { default as DeviceFace } from './DeviceFace.svelte';
 export { default as Matrix } from './Matrix.svelte';
 export { default as Meter } from './Meter.svelte';
 export { default as NoticeList } from './NoticeList.svelte';
@@ -66,6 +67,27 @@ export { commandOfKey, keysOf, listen, type Command, type Reach } from './comman
 export { Dialogs, type AskOptions, type ChoiceOptions, type CustomOptions, type OpenDialog, type TextOptions } from './dialogs';
 export { filtered, filtering, shown, toggled, type Facet, type FacetShown, type FacetValue, type Picked } from './facets';
 export { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Strike, type Struck } from './surface';
+export {
+  faceProblems,
+  isChoiceKey,
+  layoutFace,
+  layoutPanel,
+  partColumns,
+  partControls,
+  partFor,
+  partsOf,
+  rowNames,
+  type Face,
+  type FaceArea,
+  type FaceBox,
+  type FaceCell,
+  type FaceChoice,
+  type FaceChoiceKey,
+  type FaceKey,
+  type FaceLook,
+  type FacePanel,
+  type FacePanelNode,
+} from './face';
 export { follow } from './pointer';
 export { GLYPHS, shapesOf, type GlyphName, type Shape } from './glyphs';
 export { inView } from './inView';
