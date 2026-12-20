@@ -1,7 +1,7 @@
 {
   "name": "@yggi/cell-ui",
   "private": true,
-  "version": "0.13.0",
+  "version": "0.14.0",
   "type": "module",
   "description": "The family's shared views and components, Svelte 5: audio views first, then keys, rolls, the tuner and Cell studio's wheels.",
   "license": "MIT",

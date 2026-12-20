@@ -101,6 +101,10 @@ export const KEY_TOKENS = {
   '--cell-ui-key-black': '#1d1d21',
   /** Text and dots on a key lit in its pitch's colour. */
   '--cell-ui-key-ink': '#111114',
+  /** A name on a white key not lit: the black keys' colour where an app maps neither, full on a lap's first key, softer on the rest. */
+  '--cell-ui-key-name': '#1d1d21',
+  /** A name on a black key not lit: the white keys' colour where an app maps neither. */
+  '--cell-ui-key-name-black': '#f3f1ec',
   /** The ring round a key held from these keys, beside one lit from elsewhere. */
   '--cell-ui-key-held': '#2bb3a3',
   '--cell-ui-focus': '#4c8dff',
