@@ -7,6 +7,7 @@ import { indexNotes } from '../dsp/notes';
 import { groupHex, pitchHex } from '../dsp/pitch-colour';
 import { noise } from '../dsp/signals';
 import { Renderer, pyramidOf, rgbOfCss, toneTable, type Ctx, type DrawArgs, type Take } from './render';
+import { Supplier, type TraceReading } from './supply';
 import { functionTap } from './tap';
 import { LOOKS } from './tokens';
 
@@ -353,6 +354,132 @@ describe('the frequency views', () => {
     now += 0.5;
     r.draw(recorder().ctx, args({ width: 400, height: 400, sources: { tap }, dt: 500 }));
     expect(r.forksOf(0)?.restarted).toBe(true);
+  });
+});
+
+describe("an app's own readings (#55)", () => {
+  /** A semitone's bands, A0 up, silent but one: what Jambot's tuner hands its views. */
+  const bands = (hz: number, db = -12) => {
+    const out = new Float64Array(88).fill(-120);
+    out[Math.round(12 * Math.log2(hz / 27.5))] = db;
+    return { db: out, lowHz: 27.5, perOctave: 12 };
+  };
+  const brightestOf = (img: { w: number; data: Uint8ClampedArray }, k: number) => {
+    const px = img.data.subarray(k * img.w * 4, (k + 1) * img.w * 4);
+    let best = 0;
+    for (let b = 0; b < img.w; b++) if (px[b * 4]! + px[b * 4 + 1]! + px[b * 4 + 2]! > px[best * 4]! + px[best * 4 + 1]! + px[best * 4 + 2]!) best = b;
+    return best;
+  };
+
+  it('draws a fed spectrum peaking at its band, at its level, the same as a tap’s would', () => {
+    const r = new Renderer(spectrumSpec());
+    const supply = new Supplier<ReturnType<typeof bands>>();
+    supply.push(bands(1000 * 2 ** (1 / 48)));
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ sources: { tap: supply } }));
+    const starts = calls.flatMap((c, i) => (c.op === 'moveTo' ? [i] : []));
+    const from = starts[starts.length - 2]!;
+    const curve: number[][] = [];
+    for (let i = from; i < calls.length && (i === from || calls[i]!.op === 'lineTo'); i++) curve.push(calls[i]!.args);
+    const top = curve.reduce((best, p) => (p[1]! < best[1]! ? p : best));
+    const g = r.geometry(400, 200, 1);
+    expect(Math.abs(top[0]! / 400 - fraction(g.x, 1000))).toBeLessThan(0.01);
+    expect(1 - top[1]! / 200).toBeCloseTo(fraction(g.y, -12), 2);
+  });
+
+  it("draws a supply's bins too, as an analyser node gives them", () => {
+    const r = new Renderer(spectrumSpec());
+    const binHz = 48000 / 16384;
+    const db = new Float32Array(8192).fill(-140);
+    db[Math.round(2000 / binHz)] = -20;
+    const supply = new Supplier<{ db: Float32Array; binHz: number }>();
+    supply.push({ db, binHz });
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ sources: { tap: supply } }));
+    const ys = calls.filter((c) => c.op === 'lineTo').map((c) => c.args);
+    const top = ys.reduce((best, p) => (p[1]! < best[1]! ? p : best));
+    expect(Math.abs(top[0]! / 400 - fraction(r.geometry(400, 200, 1).x, 2000))).toBeLessThan(0.01);
+  });
+
+  it('scrolls a fed waterfall a row for each reading and none while the count stands, and starts over when cleared', () => {
+    const r = new Renderer(waterfallSpec({ seconds: 1, lowHz: 27.5, highHz: 4186.01 }));
+    const supply = new Supplier<ReturnType<typeof bands>>();
+    const { ctx } = recorder();
+    const draw = () => r.draw(ctx, args({ dt: 16.7, sources: { tap: supply } }));
+    const a4 = Math.round(24 * Math.log2(440 / 27.5));
+    const e5 = Math.round(24 * Math.log2(659.26 / 27.5));
+    supply.push(bands(440));
+    draw();
+    const img = r.imageOf(0)!;
+    expect(brightestOf(img, 0)).toBe(a4);
+    // frames with nothing new: nothing scrolls, however long they take
+    for (let i = 0; i < 10; i++) draw();
+    expect(brightestOf(img, 1)).not.toBe(a4);
+    supply.push(bands(659.26));
+    draw();
+    expect([brightestOf(img, 0), brightestOf(img, 1)]).toEqual([e5, a4]);
+    // two readings between frames: two rows
+    supply.push(bands(440));
+    supply.push(bands(440));
+    draw();
+    expect([brightestOf(img, 0), brightestOf(img, 1), brightestOf(img, 2)]).toEqual([a4, a4, e5]);
+    supply.clear();
+    draw();
+    expect(r.imageOf(0)).not.toBe(img);
+    expect(brightestOf(r.imageOf(0)!, 0)).not.toBe(a4);
+  });
+
+  it('reads a fed spectrum once for each reading, not once a frame', () => {
+    const r = new Renderer(spectrumSpec({ hold: false }));
+    let reads = 0;
+    const db = new Float64Array(88).fill(-60);
+    const counted = new Proxy(db, {
+      get(target, key) {
+        if (key === '0') reads++;
+        const v = Reflect.get(target, key);
+        return typeof v === 'function' ? v.bind(target) : v;
+      },
+    });
+    const supply = new Supplier<{ db: Float64Array; lowHz: number; perOctave: number }>();
+    supply.push({ db: counted, lowHz: 27.5, perOctave: 12 });
+    for (let i = 0; i < 20; i++) r.draw(recorder().ctx, args({ sources: { tap: supply } }));
+    const once = reads;
+    expect(once).toBeGreaterThan(0);
+    supply.push({ db: counted, lowHz: 27.5, perOctave: 12 });
+    for (let i = 0; i < 20; i++) r.draw(recorder().ctx, args({ sources: { tap: supply } }));
+    expect(reads).toBe(2 * once);
+  });
+
+  it('draws a trace through its points, broken at a gap, and held between points as steps', () => {
+    const spec = {
+      frame: { x: { dim: 'time', unit: 's', range: [-2, 0] }, y: { dim: 'level', unit: 'FS', range: [0, 1] }, projection: 'cartesian' },
+      layers: [{ source: 'v', reading: 'trace', mark: 'line' }],
+      look: 'flat',
+    } as const;
+    const supply = new Supplier<TraceReading>();
+    supply.push({ t: [-2, -1.5, -1, -0.5, 0], v: [0, 0.5, NaN, 0.25, 1] });
+    const lines = new Renderer(structuredClone(spec) as never);
+    const plain = recorder();
+    lines.draw(plain.ctx, args({ sources: { v: supply } }));
+    const last = plain.calls.slice(plain.calls.map((c) => c.op).lastIndexOf('beginPath'));
+    expect(last.filter((c) => c.op === 'moveTo').map((c) => c.args)).toEqual([
+      [0, 200],
+      [300, 150],
+    ]);
+    expect(last.filter((c) => c.op === 'lineTo').map((c) => c.args)).toEqual([
+      [100, 100],
+      [400, 0],
+    ]);
+    const stepped = new Renderer({ ...structuredClone(spec), layers: [{ source: 'v', reading: 'trace', mark: 'line', options: { steps: true } }] } as never);
+    const held = recorder();
+    stepped.draw(held.ctx, args({ sources: { v: supply } }));
+    const tail = held.calls.slice(held.calls.map((c) => c.op).lastIndexOf('beginPath'));
+    expect(tail.filter((c) => c.op === 'lineTo').map((c) => c.args)).toEqual([
+      [100, 200],
+      [100, 100],
+      [400, 150],
+      [400, 0],
+    ]);
   });
 });
 

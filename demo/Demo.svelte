@@ -7,7 +7,11 @@
   import { onFrames } from '../src/web/frames';
   import { micTap, type Mic, type Tap } from '../src/web/tap';
   import { forkAbove, qOf } from '../src/dsp/forks';
-  import { Harmonograph, LevelMeter, Lissajous, Markers, Ramps, Region, Scalogram, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
+  import { Harmonograph, LevelMeter, Lissajous, Markers, Plot, Ramps, Region, Scalogram, Scope, Spectrograph, Spectrum, Waterfall, Waveform } from '../src/widgets';
+  import { bandCentres, logBandsInto, type DbSpectrum } from '../src/dsp/bands';
+  import { Spectra } from '../src/dsp/fft';
+  import { Supplier, type TraceReading } from '../src/web/supply';
+  import type { PlotSpec } from '../src/dsp/plot';
   import type { Geometry } from '../src/web/render';
   import type { Clip, TakeState } from '../src/widgets/types';
   import { Gate } from './gate';
@@ -93,8 +97,21 @@
   let colour = $state<'pitch' | 'ramp'>('pitch');
   let playhead = $state<number | undefined>(undefined);
   let playing = $state(false);
-  let cost = $state({ scope: 0, meter: 0, wave: 0, spectrum: 0, waterfall: 0, spectrograph: 0 });
-  const costs = { scope: 0, meter: 0, wave: 0, spectrum: 0, waterfall: 0, spectrograph: 0 };
+  let cost = $state({ scope: 0, meter: 0, wave: 0, spectrum: 0, waterfall: 0, spectrograph: 0, bands: 0, bins: 0, rows: 0, trace: 0 });
+  const costs = { scope: 0, meter: 0, wave: 0, spectrum: 0, waterfall: 0, spectrograph: 0, bands: 0, bins: 0, rows: 0, trace: 0 };
+
+  // An app's own readings (yggi/cell-ui#55), read here as the apps read them: Jambot's tuner's bands (27.5 to
+  // 4186.01 Hz, 24 an octave: 175 bands) every 50 ms, Cell studio's player's bins (8192 of them, an analyser node's)
+  // every frame, and a cell's value over the last 2 s, a step each eighth at 120 bpm.
+  const TUNER = { lowHz: 27.5, highHz: 4186.01, perOctave: 24 };
+  const bandSupply = new Supplier<DbSpectrum>();
+  const binSupply = new Supplier<DbSpectrum>();
+  const traceSupply = new Supplier<TraceReading>();
+  const traceSpec: PlotSpec = {
+    frame: { x: { dim: 'time', unit: 's', range: [-2, 0] }, y: { dim: 'level', unit: 'FS', range: [0, 1] }, projection: 'cartesian' },
+    layers: [{ source: 'value', reading: 'trace', mark: 'line', options: { steps: true } }],
+    look: 'amber',
+  };
   const ema = (k: keyof typeof costs) => (v: number) => (costs[k] += (v - costs[k]) * 0.1);
 
   // The edit layers (yggi/cell-ui#25) over the 20 s take, on their own view: a region, its ramps and markers, the
@@ -187,6 +204,32 @@
   }
 
   onMount(() => {
+    const centres = bandCentres(TUNER);
+    const tunerSpectra = new Spectra(8192);
+    const tunerBuf = new Float32Array(8192);
+    const looks = setInterval(() => {
+      current.read(tunerBuf, 0);
+      bandSupply.push({ db: logBandsInto(tunerSpectra.read(tunerBuf, RATE), centres, 24, new Float64Array(centres.length)), lowHz: 27.5, perOctave: 24 });
+    }, 50);
+    const playerSpectra = new Spectra(16384);
+    const playerBuf = new Float32Array(16384);
+    const bins = new Float32Array(8192);
+    const ts = Float64Array.from({ length: 33 }, (_, i) => -2 + i / 16);
+    const stopSupplies = onFrames(
+      (t) => {
+        current.read(playerBuf, 0);
+        const { magnitudes, binHz } = playerSpectra.read(playerBuf, RATE);
+        for (let k = 0; k < bins.length; k++) bins[k] = 20 * Math.log10(Math.max(magnitudes[k] ?? 0, 1e-7));
+        binSupply.push({ db: bins, binHz });
+        const now = t / 1000;
+        const v = Float64Array.from(ts, (dt) => {
+          const step = Math.floor((now + dt) * 4);
+          return step % 8 === 7 ? NaN : ((step * 5) % 8) / 8 + 0.06;
+        });
+        traceSupply.push({ t: ts.map((dt) => dt - (((now % 0.25) + 0.25) % 0.25)), v });
+      },
+      () => 16,
+    );
     const gate = new Gate();
     const frame = new Float32Array(1024);
     const stop = onFrames(
@@ -198,7 +241,7 @@
       () => 33,
     );
     const show = setInterval(() => ((cost = { ...costs }), (draws = { ...drawn }), (figureCost = { ...figureCosts })), 100);
-    return () => (stop(), clearInterval(show), mic?.stop());
+    return () => (stop(), stopSupplies(), clearInterval(looks), clearInterval(show), mic?.stop());
   });
 </script>
 
@@ -265,6 +308,24 @@
     <div class="row">
       <label>Colour <select bind:value={colour}><option value="pitch">by pitch</option><option value="ramp">the look's ramp</option></select></label>
       <span class="cost">{cost.waterfall.toFixed(2)} ms a frame; spectrum and waterfall together {(cost.spectrum + cost.waterfall).toFixed(2)} ms</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>An app's own readings</h2>
+    <p class="cost">What an app has read itself, drawn as it comes (#55): a tuner's 175 bands every 50 ms, a player's 8192 bins every frame, a value over 2 s.</p>
+    <div class="screen spectrum" data-shot="supplied-bands">
+      <Spectrum supply={bandSupply} lowHz={27.5} highHz={4186.01} hold={false} label="A tuner's own bands" onframe={ema('bands')} />
+    </div>
+    <div class="screen waterfall" data-shot="supplied-rows">
+      <Waterfall supply={bandSupply} lowHz={27.5} highHz={4186.01} seconds={5} rowMs={50} label="A tuner's own bands, a row each" onframe={ema('rows')} />
+    </div>
+    <div class="screen spectrum" data-shot="supplied-bins"><Spectrum supply={binSupply} label="A player's own bins" onframe={ema('bins')} /></div>
+    <div class="screen wave" data-shot="trace"><Plot spec={traceSpec} sources={{ value: traceSupply }} label="A value over the last 2 s" onframe={ema('trace')} /></div>
+    <div class="row">
+      <span class="cost" data-cost="supplied">
+        {cost.bands.toFixed(2)} ms a frame for the bands, {cost.rows.toFixed(2)} for their rows, {cost.bins.toFixed(2)} for the bins, {cost.trace.toFixed(2)} for the trace
+      </span>
     </div>
   </section>
 

@@ -52,7 +52,7 @@ export {
   type WaterfallOptions,
   type WaveformOptions,
 } from './plot';
-export { LogAxis, bandCentres, logBands, logBandsInto, type BandOptions } from './bands';
+export { LogAxis, bandCentres, dbBandsInto, logBands, logBandsInto, type BandOptions, type DbSpectrum } from './bands';
 export { Spectra, autocorrelation, fft, hann, isPowerOfTwo, spectrumOf, type Spectrum } from './fft';
 export { Ballistics, CLIP, amplitudeOf, dbOf, levelOf, rms, type BallisticsOptions, type Level, type Metered } from './level';
 export { findPeaks, peakColumns, peakPyramid, type Peak, type PeakOptions, type PeakPyramid } from './peaks';

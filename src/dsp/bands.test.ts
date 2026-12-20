@@ -1,6 +1,6 @@
 // Lifted from yggi/jambot packages/spectrum/src/bands.test.ts @ cd60e46; cell-ui's own cases follow it where there are any.
 import { describe, expect, it } from 'vitest';
-import { bandCentres, logBands } from './bands';
+import { bandCentres, dbBandsInto, logBands } from './bands';
 import { spectrumOf } from './fft';
 import { sine, sum } from './signals';
 
@@ -118,5 +118,46 @@ describe('cell-ui: LogAxis', () => {
   });
   it('refuses an axis that does not run up from above 0', () => {
     expect(() => new LogAxis(0, 100)).toThrow();
+  });
+});
+
+describe('dbBandsInto (#55)', () => {
+  const centres = bandCentres(options);
+  const out = () => new Float64Array(centres.length);
+  const top = (x: Float64Array) => x.reduce((t, v, i) => (v > x[t]! ? i : t), 0);
+
+  it("lays an app's bins on the bands: a peak bin lands in its note's band, at its height, at every note of a piano", () => {
+    const binHz = 48000 / 16384;
+    for (let midi = 21; midi <= 108; midi++) {
+      const hz = 440 * 2 ** ((midi - 69) / 12);
+      const db = new Float32Array(8192).fill(-120);
+      db[Math.round(hz / binHz)] = -12;
+      const bands = dbBandsInto({ db, binHz }, centres, 24, out());
+      expect(Math.abs(top(bands) - Math.round(24 * Math.log2(hz / 27.5))), `midi ${midi}`).toBeLessThanOrEqual(1);
+      // where a band is wider than a bin, the bin is read at its height; below, between it and its neighbour
+      if (hz > 40 * binHz) expect(bands[top(bands)]).toBeCloseTo(-12, 9);
+    }
+  });
+
+  it("reads an app's own bands as they are where they are the same bands, and between them where they are not", () => {
+    const db = Float64Array.from(centres, (_, i) => -80 + (i % 7));
+    dbBandsInto({ db, lowHz: 27.5, perOctave: 24 }, centres, 24, out()).forEach((v, i) => expect(v).toBeCloseTo(db[i]!, 9));
+    // a semitone's bands read at the quarter tones: each between its two neighbours
+    const semis = Float64Array.from({ length: 88 }, (_, i) => -90 + i);
+    const read = dbBandsInto({ db: semis, lowHz: 27.5, perOctave: 12 }, centres, 24, out());
+    expect(read[0]).toBeCloseTo(-90, 9);
+    expect(read[1]).toBeCloseTo(-89.5, 9);
+    expect(read[2]).toBeCloseTo(-89, 9);
+  });
+
+  it('floors what is quieter than the floor, and what lies outside what the app read', () => {
+    const db = new Float64Array(12).fill(-200);
+    db[5] = -30;
+    const read = dbBandsInto({ db, lowHz: 110, perOctave: 12 }, centres, 24, out(), -90);
+    expect(Math.min(...read)).toBe(-90);
+    expect(read[0]).toBe(-90); // 27.5 Hz: below the app's first band
+    expect(read.at(-1)).toBe(-90); // 4 kHz: above its last
+    expect(Math.max(...read)).toBeCloseTo(-30, 9);
+    expect(Array.from(dbBandsInto({ db: [], binHz: 3 }, centres, 24, out()))).toEqual(Array(centres.length).fill(-90));
   });
 });
