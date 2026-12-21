@@ -6,10 +6,11 @@
   import { groupHex } from '../src/dsp/pitch-colour';
   import { LOOK_SAMPLES } from '../src/dsp/tuning';
   import type { Tap } from '../src/web/tap';
-  import { Keys, Pads, Roll, StepGrid, Tuner, noteName, type Pad, type RollPick, type Struck } from '../src/widgets';
-  import { keyboardLayout, keysAcross } from '../src/widgets/keys/place';
+  import { Keys, Pads, Roll, StepGrid, Through, Tuner, playedBy, noteName, type Pad, type RollPick, type Struck } from '../src/widgets';
+  import { chromaticRows, keyboardLayout, keysAcross, keysDown } from '../src/widgets/keys/place';
   import { EDGE, laneRows } from '../src/dsp/roll';
   import type { StepCell, StepEdit } from '../src/dsp/steps';
+  import { Segmented } from '../src/ui';
   import type { RollMarks } from '../src/dsp/plot';
 
   // A band on one grid and a lead falling onto its keys (#56): 4 bars of 16 steps at 120 bpm, a step 0.125 s; the lead
@@ -116,6 +117,35 @@
     gridDraws = gridCount;
   }, 200);
   onDestroy(() => clearInterval(gridShown));
+
+  // Notes through a surface (#63). A learner's piano: the lead falls in, and what was played falls out (a little early
+  // or late, one key wrong, one missed), the lead carried through faint under it.
+  const lead2 = keysAcross(keyboardLayout(65, 84));
+  const asked = band.filter((n) => n.group === 0);
+  const played: NoteEvent[] = asked
+    .filter((_, i) => i % 11 !== 9)
+    .map((n, i) => ({ ...n, start: n.start + (((i * 37) % 7) - 3) * 0.012, pitch: i % 13 === 5 ? n.pitch + 1 : n.pitch, outline: 0 }));
+  const playedNow = $derived(playedBy(played, now));
+  // A processor: the chords into an arpeggiator (up, over its octaves, at its rate), its arpeggios out on a wider keyboard;
+  // its face the surface, its parameters on it.
+  const chordKeys = keysAcross(keyboardLayout(48, 72));
+  const arpKeys = keysAcross(keyboardLayout(48, 96));
+  const chords = band.filter((n) => n.group === 1);
+  let rate = $state<'8' | '16'>('16');
+  let octaves = $state<'1' | '2' | '3'>('2');
+  const arpeggios = $derived.by(() => {
+    const out: NoteEvent[] = [];
+    const each = rate === '8' ? 2 * STEP : STEP;
+    const starts = [...new Set(chords.map((c) => c.start))];
+    for (const t of starts) {
+      const held = chords.filter((c) => c.start === t);
+      const end = Math.max(...held.map((c) => c.end));
+      const up = Array.from({ length: Number(octaves) }, (_, o) => held.map((c) => c.pitch + 12 * o).sort((a, b) => a - b)).flat();
+      for (let k = 0; t + k * each < end; k++) out.push({ start: t + k * each, end: t + k * each + each * 0.8, pitch: up[k % up.length]!, group: 1 });
+    }
+    return out;
+  });
+  const arpNow = $derived(playedBy(arpeggios, now));
 
   let audio: AudioContext | undefined;
   const voices = new Map<number, { osc: OscillatorNode; gain: GainNode }>();
@@ -288,6 +318,57 @@
 </section>
 
 <section>
+  <h2>Notes through a surface</h2>
+  <div class="throughs">
+    <div class="through" data-shot="through-learner">
+      <Through incoming={asked} outgoing={playedNow} {now} carry places={lead2} inMarks={{ shapes: ['chevron'] }} outMarks={{ outlines: ['#ff4fa3'] }} label="A learner's piano" />
+    </div>
+    <div class="through" data-shot="through-arpeggiator">
+      <Through
+        incoming={chords}
+        outgoing={arpNow}
+        {now}
+        places={chordKeys}
+        outPlaces={arpKeys}
+        inMarks={{ shapes: ['block', 'pill'] }}
+        surfaceSize="88px"
+        label="Chords through an arpeggiator"
+      >
+        {#snippet surface()}
+          <div class="cell-ui face">
+            <Keys keys={chordKeys} direction="across" shown={new Set(chords.filter((c) => c.start <= now && now < c.end).map((c) => c.pitch))} label="Chords in" />
+            <div class="params">
+              <Segmented
+                small
+                label="Rate"
+                bind:value={rate}
+                options={[
+                  { value: '8', label: '1/8' },
+                  { value: '16', label: '1/16' },
+                ]}
+              />
+              <Segmented
+                small
+                label="Octaves"
+                bind:value={octaves}
+                options={[
+                  { value: '1', label: '1' },
+                  { value: '2', label: '2' },
+                  { value: '3', label: '3' },
+                ]}
+              />
+            </div>
+          </div>
+        {/snippet}
+      </Through>
+    </div>
+  </div>
+  <div class="through across" data-shot="through-across">
+    <Through incoming={asked} outgoing={playedNow} {now} carry direction="across" places={keysDown(chromaticRows(65, 84))} label="The learner's piano, across" />
+  </div>
+</section>
+
+<section>
   <h2>Step grids</h2>
   <div class="steps-kit" data-shot="steps-kit">
     <StepGrid
@@ -391,6 +472,30 @@
   .fall {
     flex: 1;
     height: 360px;
+  }
+  .throughs {
+    display: flex;
+    gap: 1rem;
+  }
+  .through {
+    flex: 1;
+    height: 480px;
+  }
+  .through.across {
+    height: 200px;
+    margin-top: 1rem;
+  }
+  .face {
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+    height: 100%;
+  }
+  .params {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
   }
   .steps-kit {
     height: 168px;

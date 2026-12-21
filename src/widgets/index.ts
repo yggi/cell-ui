@@ -24,6 +24,8 @@ export { default as Pads } from './Pads.svelte';
 export { FINGERS, SOFTEST, velocityAt, type Struck, type Strike } from '../ui/surface';
 export { default as Roll } from './Roll.svelte';
 export { default as StepGrid } from './StepGrid.svelte';
+export { default as Through } from './Through.svelte';
+export { outSide, playedBy, sidesOf, soundingAt, type ThroughSides } from './through';
 export { default as Tuner } from './Tuner.svelte';
 export {
   chromaticRows,
