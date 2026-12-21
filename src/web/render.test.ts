@@ -532,6 +532,9 @@ describe('the piano roll (#11)', () => {
 });
 
 describe('a roll on placed rows (#56)', () => {
+  /** The notes' fills: a shape's path filled, or a block's rectangle (the black keys' bands are the grid's). */
+  const noteFills = (calls: ReturnType<typeof recorder>['calls']) =>
+    calls.filter((c) => c.op === 'fill' || (c.op === 'fillRect' && c.style !== LOOKS.amber!.tokens['--cell-ui-grid']));
   const rows = [
     { row: 60, at: 0, size: 0.5 },
     { row: 62, at: 0.5, size: 0.5 },
@@ -548,17 +551,13 @@ describe('a roll on placed rows (#56)', () => {
     const r = new Renderer(rollSpec({ view: [0, 4], placed: { direction: 'down', marks: { ...marks, shapes: [...marks.shapes] } } }));
     const { ctx, calls } = recorder();
     r.draw(ctx, args({ width: 200, height: 100, sources: { notes, rows } }));
-    const fills = calls.filter((c) => c.op === 'fill');
+    const fills = noteFills(calls);
     // three notes, the lead's chevron (group 1) first as `order` asks, then the block, then the pill
     expect(fills.map((c) => c.style)).toEqual([pitchHex(62), pitchHex(60), pitchHex(61)]);
-    // the block of C4, 0 to 1 s, at the foot of the left column; ended before the time heard: at half
-    const fillAt = calls.indexOf(fills[1]!);
-    const block = calls
-      .slice(0, fillAt)
-      .filter((c) => c.op === 'moveTo')
-      .at(-1)!.args;
-    expect(block[0]).toBeCloseTo(0.5, 9);
-    expect(block[1]).toBeCloseTo(75, 9);
+    // the block of C4, 0 to 1 s, at the foot of the left column, a rectangle; ended before the time heard: at half
+    expect(fills[1]!.op).toBe('fillRect');
+    expect(fills[1]!.args[0]).toBeCloseTo(0.5, 9);
+    expect(fills[1]!.args[1]).toBeCloseTo(75, 9);
     expect(fills[1]!.alpha).toBeCloseTo(0.5, 9);
     // the chevron, not begun: filled at `ahead`
     expect(fills[0]!.alpha).toBeCloseTo(0.4, 9);
@@ -590,11 +589,57 @@ describe('a roll on placed rows (#56)', () => {
         },
       }),
     );
-    const fills = calls.filter((c) => c.op === 'fill');
+    const fills = noteFills(calls);
     expect(fills).toHaveLength(1);
-    const at = calls.find((c) => c.op === 'moveTo')!.args;
-    expect(at[0]).toBeCloseTo(100, 9);
-    expect(at[1]).toBeCloseTo(50.5, 9);
+    expect(fills[0]!.args[0]).toBeCloseTo(100, 9);
+    expect(fills[0]!.args[1]).toBeCloseTo(50.5, 9);
+  });
+
+  it('draws a note beyond the rows as a block at the edge it is beyond, given edges, and nothing without them', () => {
+    const beyondNotes = indexNotes([
+      { start: 1, end: 2, pitch: 70, group: 1 },
+      { start: 1, end: 2, pitch: 50, group: 1 },
+    ]);
+    const drawn = (edges?: number) => {
+      const r = new Renderer(rollSpec({ view: [0, 4], placed: { direction: 'down', marks: { shapes: ['block', 'chevron'], ...(edges ? { edges } : {}) } } }));
+      const { ctx, calls } = recorder();
+      r.draw(ctx, args({ width: 200, height: 100, sources: { notes: beyondNotes, rows } }));
+      return calls;
+    };
+    expect(noteFills(drawn())).toHaveLength(0);
+    const fills = noteFills(drawn(0.025));
+    // blocks, not chevrons, the high one at the right edge (D4 lies right of C4), the low one at the left
+    expect(fills.map((c) => c.op)).toEqual(['fillRect', 'fillRect']);
+    expect(fills[0]!.args[0]).toBeCloseTo(195 + 0.5, 9);
+    expect(fills[1]!.args[0]).toBeCloseTo(0.5, 9);
+  });
+
+  it('draws a dot in the square at a hit’s start, and a ghost note faint', () => {
+    const r = new Renderer(rollSpec({ view: [0, 4], placed: { direction: 'across', ticks: 'none', marks: { shapes: ['dot'], ghosts: 0.25 } } }));
+    const { ctx, calls } = recorder();
+    r.draw(
+      ctx,
+      args({
+        width: 400,
+        height: 100,
+        sources: {
+          notes: indexNotes([
+            { start: 1, end: 2, pitch: 60, group: 0 },
+            { start: 2, end: 3, pitch: 62, ghost: true },
+          ]),
+          rows,
+        },
+      }),
+    );
+    const arc = calls.find((c) => c.op === 'arc')!.args;
+    // the row is 50 px high at 0 (inset 0.5 a side): a circle of 0.38 × 49 about the square's centre
+    expect(arc[0]).toBeCloseTo(100 + 24.5, 9);
+    expect(arc[1]).toBeCloseTo(0.5 + 24.5, 9);
+    expect(arc[2]).toBeCloseTo(0.38 * 49, 9);
+    expect(noteFills(calls).map((c) => c.alpha)[1]).toBeCloseTo(0.25, 9);
+    // a grid counted in steps: its time side unlabelled, a roll's in seconds
+    expect(rollSpec({ view: [0, 4], placed: { direction: 'across', ticks: 'none' } }).frame.x.ticks).toBe('none');
+    expect(rollSpec({ view: [0, 4], placed: { direction: 'across' } }).frame.x.ticks).toBeUndefined();
   });
 });
 

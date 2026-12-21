@@ -54,7 +54,10 @@ export {
   type WaveformOptions,
 } from './plot';
 export {
+  EDGE,
   SHAPE_MIN,
+  beyond,
+  dotIn,
   evenRows,
   laneRows,
   markPoints,
@@ -69,6 +72,7 @@ export {
   type RollLayout,
   type RowPlace,
 } from './roll';
+export { cellAt, dragStep, pressStep, releaseStep, slideStep, stepKey, toggleStep, type StepCell, type StepCursor, type StepDrag, type StepEdit } from './steps';
 export { LogAxis, bandCentres, dbBandsInto, logBands, logBandsInto, type BandOptions, type DbSpectrum } from './bands';
 export { Spectra, autocorrelation, fft, hann, isPowerOfTwo, spectrumOf, type Spectrum } from './fft';
 export { Ballistics, CLIP, amplitudeOf, dbOf, levelOf, rms, type BallisticsOptions, type Level, type Metered } from './level';

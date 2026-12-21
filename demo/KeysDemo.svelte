@@ -6,9 +6,10 @@
   import { groupHex } from '../src/dsp/pitch-colour';
   import { LOOK_SAMPLES } from '../src/dsp/tuning';
   import type { Tap } from '../src/web/tap';
-  import { Keys, Pads, Roll, Tuner, noteName, type Pad, type RollPick, type Struck } from '../src/widgets';
+  import { Keys, Pads, Roll, StepGrid, Tuner, noteName, type Pad, type RollPick, type Struck } from '../src/widgets';
   import { keyboardLayout, keysAcross } from '../src/widgets/keys/place';
-  import { laneRows } from '../src/dsp/roll';
+  import { EDGE, laneRows } from '../src/dsp/roll';
+  import type { StepCell, StepEdit } from '../src/dsp/steps';
   import type { RollMarks } from '../src/dsp/plot';
 
   // A band on one grid and a lead falling onto its keys (#56): 4 bars of 16 steps at 120 bpm, a step 0.125 s; the lead
@@ -56,10 +57,65 @@
   // the lead alone, falling onto a keyboard's own places: every key, or the scale's alone, each wider
   const leadNotes = band.filter((n) => n.group === 0);
   const fullKeys = keysAcross(keyboardLayout(65, 84));
-  const scaleNotes = [65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84];
+  // the scale's keys from C5 alone: the lead's notes under them (B♭4, A4) are thin marks at the left edge
+  const scaleNotes = [72, 74, 76, 77, 79, 81, 82, 84];
   const scaleKeys = scaleNotes.map((note, i) => ({ note, black: false, at: (100 * i) / scaleNotes.length, size: 100 / scaleNotes.length }));
   const fallView = $derived<[number, number]>([now - 1, now + 2]);
-  const fallMarks = $derived<RollMarks>({ shapes: ['chevron'], outlines: ['#ff4fa3'], now, past: 0.6, ahead: 0.4, lines: [0, 2, 4, 6] });
+  const fallMarks = $derived<RollMarks>({ shapes: ['chevron'], outlines: ['#ff4fa3'], now, past: 0.6, ahead: 0.4, lines: [0, 2, 4, 6], edges: EDGE });
+
+  // Step grids (#57): a kit's bar, the band's hits as dots under one's own squares, and a lead's 2 bars on piano keys
+  // with ghosts of the chords; each edit applied here as an app would, the last shown; and 64 × 48 for the bound.
+  const KIT = [1000, 1001, 1002, 1003, 1004, 1005];
+  const kitNames: Record<number, string> = { 1000: 'Kick', 1001: 'Snare', 1002: 'Hat', 1003: 'Open', 1004: 'Clap', 1005: 'Tom' };
+  const bandHits: StepCell[] = [0, 4, 8, 12]
+    .flatMap((s) => [{ row: 1000, step: s, group: 1 }, ...(s % 8 === 4 ? [{ row: 1001, step: s, group: 1 }] : [])])
+    .concat(Array.from({ length: 8 }, (_, i) => ({ row: 1002, step: i * 2, group: 1 })));
+  let kitOwn = $state<StepCell[]>([
+    { row: 1000, step: 0, group: 0 },
+    { row: 1004, step: 4, group: 0 },
+    { row: 1004, step: 12, group: 0 },
+    { row: 1005, step: 14, group: 0 },
+  ]);
+  const kitCells = $derived([...bandHits, ...kitOwn]);
+  const kitMarks: RollMarks = { shapes: ['square', 'dot'], order: [0, 1] };
+  let leadCells = $state<StepCell[]>([
+    { row: 72, step: 0, length: 2 },
+    { row: 74, step: 2, length: 2 },
+    { row: 76, step: 4, length: 4 },
+    { row: 79, step: 8, length: 2 },
+    { row: 77, step: 10, length: 6 },
+  ]);
+  const leadGhosts: StepCell[] = [0, 16].flatMap((s, i) => [60, 64, 67].map((r) => ({ row: r + i * 2, step: s, length: 16 })));
+  const leadRows = Array.from({ length: 25 }, (_, i) => 84 - i);
+  let lastEdit = $state('');
+  let edits = $state(0);
+  /** An app's side of an edit: the cell starting there replaced, or cleared. */
+  function applyTo(cells: StepCell[], e: StepEdit, group?: number): StepCell[] {
+    lastEdit = `${e.kind} ${e.row} ${e.step}${e.kind === 'set' ? ` ${e.length}` : ''}`;
+    edits++;
+    const rest = cells.filter((c) => !(c.row === e.row && c.step === e.step));
+    return e.kind === 'set' ? [...rest, { row: e.row, step: e.step, length: e.length, ...(group !== undefined ? { group } : {}) }] : rest;
+  }
+  // the bound: 64 steps × 48 rows, a third of them on, redrawn on each edit
+  const BIG_ROWS = Array.from({ length: 48 }, (_, i) => 83 - i);
+  let bigCells = $state<StepCell[]>(BIG_ROWS.flatMap((row, r) => Array.from({ length: 64 }, (_, s) => ({ row, step: s })).filter((c) => (c.step + r) % 3 === 0)));
+  let heardStep = $state(0);
+  const stepClock = setInterval(() => (heardStep = (heardStep + 1) % 16), STEP * 1000);
+  onDestroy(() => clearInterval(stepClock));
+  // each redraw after the first (which sets the canvas up), timed; shown as the median and the most
+  const gridTimes: number[] = [];
+  let gridCount = 0;
+  let gridMs = $state(0);
+  let gridMax = $state(0);
+  let gridDraws = $state(0);
+  const drewGrid = (ms: number) => gridCount++ && gridTimes.push(ms);
+  const gridShown = setInterval(() => {
+    const sorted = [...gridTimes].sort((a, b) => a - b);
+    gridMs = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    gridMax = sorted.at(-1) ?? 0;
+    gridDraws = gridCount;
+  }, 200);
+  onDestroy(() => clearInterval(gridShown));
 
   let audio: AudioContext | undefined;
   const voices = new Map<number, { osc: OscillatorNode; gain: GainNode }>();
@@ -232,6 +288,59 @@
 </section>
 
 <section>
+  <h2>Step grids</h2>
+  <div class="steps-kit" data-shot="steps-kit">
+    <StepGrid
+      rows={KIT}
+      steps={16}
+      groups={[4]}
+      cells={kitCells}
+      heard={heardStep}
+      keys="labels"
+      name={(r) => kitNames[r] ?? String(r)}
+      marks={kitMarks}
+      onedit={(e) => (kitOwn = applyTo(kitOwn, e, 0))}
+      label="A kit's bar"
+    />
+  </div>
+  <div class="steps-lead" data-shot="steps-lead">
+    <StepGrid
+      rows={leadRows}
+      steps={32}
+      groups={[4]}
+      cells={leadCells}
+      ghosts={leadGhosts}
+      heard={heardStep}
+      colour="pitch"
+      onedit={(e) => (leadCells = applyTo(leadCells, e))}
+      label="A lead's two bars"
+    />
+  </div>
+  <div class="row">
+    <span class="cost" data-edits={edits} data-last-edit={lastEdit}>{edits} edits, the last: {lastEdit || 'none'}</span>
+  </div>
+  <div class="steps-big" data-shot="steps-big">
+    <StepGrid
+      rows={BIG_ROWS}
+      steps={64}
+      groups={[4]}
+      cells={bigCells}
+      heard={heardStep}
+      colour="pitch"
+      keys="piano"
+      onedit={(e) => (bigCells = applyTo(bigCells, e))}
+      onframe={drewGrid}
+      label="64 steps by 48 rows"
+    />
+  </div>
+  <div class="row">
+    <span class="cost" data-grid-ms={gridMs.toFixed(2)} data-grid-max={gridMax.toFixed(2)} data-grid-draws={gridDraws}>
+      {bigCells.length} cells, 64 × 48, the step heard moving: an edit redrawn in {gridMs.toFixed(2)} ms (the most {gridMax.toFixed(2)}), {gridDraws} draws
+    </span>
+  </div>
+</section>
+
+<section>
   <h2>Tuner</h2>
   <div class="tuner" data-shot="tuner"><Tuner tap={tuneTap} bind:tuning {onlook} /></div>
   <div class="row">
@@ -282,6 +391,17 @@
   .fall {
     flex: 1;
     height: 360px;
+  }
+  .steps-kit {
+    height: 168px;
+  }
+  .steps-lead {
+    height: 400px;
+    margin-top: 1rem;
+  }
+  .steps-big {
+    height: 576px;
+    margin-top: 1rem;
   }
   .roll.tall {
     height: 360px;

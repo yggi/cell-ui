@@ -16,7 +16,7 @@ import { MEMORY_SIDE, Phosphor, phosphorTable } from '../dsp/phosphor';
 import { eachVisible, type NoteIndex } from '../dsp/notes';
 import { foldOctaves, type Spectrogram } from '../dsp/spectrogram';
 import { triggerAt } from '../dsp/trigger';
-import { SHAPE_MIN, markPoints, noteRect, rollLayout, timeAt, type RollLayout, type RowPlace } from '../dsp/roll';
+import { SHAPE_MIN, beyond, dotIn, markPoints, noteRect, rollLayout, timeAt, type RollLayout, type RowPlace } from '../dsp/roll';
 import type { Supply, SpectrumSupply, TraceSupply } from './supply';
 import type { Tap } from './tap';
 import { lookOf, type Look, type Token } from './tokens';
@@ -876,9 +876,15 @@ export class Renderer {
     const down = g.x.axis.dim !== 'time';
     const tAxis = down ? g.y : g.x;
     const view: [number, number] = [tAxis.lo, tAxis.hi];
-    if (s.rowsOf !== rows || s.layout?.direction !== (down ? 'down' : 'across') || s.layout.view[0] !== view[0] || s.layout.view[1] !== view[1]) {
+    if (
+      s.rowsOf !== rows ||
+      s.layout?.direction !== (down ? 'down' : 'across') ||
+      s.layout.view[0] !== view[0] ||
+      s.layout.view[1] !== view[1] ||
+      s.layout.edges?.size !== m.edges
+    ) {
       s.rowsOf = rows;
-      s.layout = rollLayout(down ? 'down' : 'across', view, rows);
+      s.layout = rollLayout(down ? 'down' : 'across', view, rows, m.edges);
     }
     const l = s.layout!;
     const { x: bx, y: by, w: bw, h: bh } = g.box;
@@ -940,12 +946,16 @@ export class Renderer {
       const box = noteRect(l, n, bw, bh, gap);
       if (!box || box.w <= 0 || box.h <= 0) continue;
       const r = { x: bx + box.x, y: by + box.y, w: box.w, h: box.h };
-      const shape = n.group === undefined ? 'block' : (m.shapes?.[n.group] ?? 'block');
-      const alpha = (n.group === undefined ? 1 : (m.alphas?.[n.group] ?? 1)) * (now !== undefined && n.end <= now ? (m.past ?? 0.5) : 1);
+      const shape = n.group === undefined || beyond(l, n.pitch) ? 'block' : (m.shapes?.[n.group] ?? 'block');
+      const alpha = (n.group === undefined ? 1 : (m.alphas?.[n.group] ?? 1)) * (now !== undefined && n.end <= now ? (m.past ?? 0.5) : 1) * (n.ghost ? (m.ghosts ?? 0.3) : 1);
       const fillAlpha = now !== undefined && n.start > now ? (m.ahead ?? 0.4) : 0.35 + 0.65 * (n.velocity ?? 1);
       const path = () => {
         ctx.beginPath();
-        if (shape === 'pill' && Math.min(r.w, r.h) >= SHAPE_MIN) {
+        if (shape === 'dot' && Math.min(r.w, r.h) >= SHAPE_MIN) {
+          const c = dotIn(r, l.direction);
+          ctx.moveTo(c.x + c.radius, c.y);
+          ctx.arc(c.x, c.y, c.radius, 0, 2 * Math.PI);
+        } else if (shape === 'pill' && Math.min(r.w, r.h) >= SHAPE_MIN) {
           const k = Math.min(r.w, r.h) / 2;
           if (down) {
             ctx.moveTo(r.x, r.y + k);
@@ -981,8 +991,11 @@ export class Renderer {
             ? (groups[n.group] ??= groupHex(n.group))
             : t['--cell-ui-beam'];
       ctx.globalAlpha = alpha * fillAlpha;
-      path();
-      ctx.fill();
+      // a block is a rectangle: filled as one, no path to build (a step grid's thousand cells)
+      if (outline || (shape !== 'block' && Math.min(r.w, r.h) >= SHAPE_MIN)) {
+        path();
+        ctx.fill();
+      } else ctx.fillRect(r.x, r.y, r.w, r.h);
       if (outline) {
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = outline;

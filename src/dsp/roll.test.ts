@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evenRows, laneRows, markPoints, noteRect, rollAt, rollLayout, rowsOfKeys, timeAt, SHAPE_MIN } from './roll';
+import { EDGE, beyond, dotIn, evenRows, laneRows, markPoints, noteRect, rollAt, rollLayout, rowsOfKeys, timeAt, SHAPE_MIN } from './roll';
 
 describe('a roll’s layout (#56)', () => {
   // a keyboard's places, in percent, as `keysAcross` gives them: C wide, C♯ narrow over the seam, D wide
@@ -17,6 +17,32 @@ describe('a roll’s layout (#56)', () => {
     expect(noteRect(l, { start: 3, end: 9, pitch: 62 }, 200, 100)).toEqual({ x: 100, y: 0, w: 100, h: 25 }); // cut at the view's end
     expect(noteRect(l, { start: 1, end: 2, pitch: 64 }, 200, 100)).toBeUndefined(); // no key, no column
     expect(noteRect(l, { start: 5, end: 6, pitch: 60 }, 200, 100)).toBeUndefined(); // outside the view
+  });
+
+  it('draws a note beyond the keys as a thin mark at the edge it is beyond, the high side where the highest key is', () => {
+    // a falling roll, C4 to D4 left to right: B3 below them at the left edge, E4 above at the right; C♯… none between
+    const l = rollLayout('down', [0, 4], rowsOfKeys([keys[0]!, keys[1]!]), EDGE);
+    expect(beyond(l, 64)).toBe('above');
+    expect(beyond(l, 59)).toBe('below');
+    expect(beyond(l, 61)).toBeUndefined();
+    expect(noteRect(l, { start: 1, end: 2, pitch: 64 }, 200, 100)).toEqual({ x: 195, y: 50, w: 5, h: 25 });
+    expect(noteRect(l, { start: 1, end: 2, pitch: 59 }, 200, 100)).toEqual({ x: 0, y: 50, w: 5, h: 25 });
+    expect(noteRect(l, { start: 1, end: 2, pitch: 61 }, 200, 100)).toBeUndefined(); // between the keys: a key the scale left out
+    // across, the highest row at the top: above at the top edge; a drum lane past 127 is no pitch row
+    const a = rollLayout(
+      'across',
+      [0, 10],
+      laneRows([
+        { rows: [72, 71, 70], share: 3 },
+        { rows: [1000], share: 1 },
+      ]),
+      0.1,
+    );
+    expect(noteRect(a, { start: 0, end: 1, pitch: 80 }, 100, 100)).toEqual({ x: 0, y: 0, w: 10, h: 10 });
+    expect(noteRect(a, { start: 0, end: 1, pitch: 40 }, 100, 100)?.y).toBeCloseTo(90);
+    expect(noteRect(a, { start: 0, end: 1, pitch: 1001 }, 100, 100)).toBeUndefined();
+    // no edge given: nothing beyond is drawn
+    expect(noteRect(rollLayout('down', [0, 4], rowsOfKeys(keys)), { start: 1, end: 2, pitch: 64 }, 200, 100)).toBeUndefined();
   });
 
   it('lays an across roll’s rows down its side, time to the right, and insets a note by the gap', () => {

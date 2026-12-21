@@ -46,10 +46,43 @@ export interface RollLayout {
   /** The seconds shown: across, the left edge then the right; down, the foot then the top (the latest falls from the top). */
   readonly view: readonly [number, number];
   readonly rows: ReadonlyMap<number, RowPlace>;
+  /**
+   * Where a note beyond the pitch rows is drawn, if anywhere: a band `size` wide (a fraction of the side) at the end of
+   * the side the highest pitch row lies towards for a note above them, at the other end for one below. Pitch rows are
+   * those of MIDI notes, 0 to 127; lanes numbered past them (drums) are none of them.
+   */
+  readonly edges?: { readonly low: number; readonly high: number; readonly size: number; readonly highAtEnd: boolean };
 }
 
-export function rollLayout(direction: RollDirection, view: readonly [number, number], rows: readonly RowPlace[]): RollLayout {
-  return { direction, view, rows: new Map(rows.map((r) => [r.row, r])) };
+/** The width of the edge band a note beyond the rows is drawn in, as Jambot's roll draws it (`rollView.ts`'s `EDGE`). */
+export const EDGE = 0.025;
+
+/** A roll's layout; given `edge`, a note beyond the pitch rows is drawn at the side's edge in a band that wide. */
+export function rollLayout(direction: RollDirection, view: readonly [number, number], rows: readonly RowPlace[], edge?: number): RollLayout {
+  const layout = { direction, view, rows: new Map(rows.map((r) => [r.row, r])) };
+  const pitches = rows.filter((r) => r.row >= 0 && r.row <= 127);
+  if (edge === undefined || edge <= 0 || !pitches.length) return layout;
+  let low = pitches[0]!;
+  let high = pitches[0]!;
+  for (const r of pitches) ((low = r.row < low.row ? r : low), (high = r.row > high.row ? r : high));
+  return { ...layout, edges: { low: low.row, high: high.row, size: edge, highAtEnd: high.at > low.at } };
+}
+
+/** Which way a pitch lies beyond a layout's pitch rows, `above` or `below`; none within them, or with no edges. */
+export function beyond(l: RollLayout, pitch: number): 'above' | 'below' | undefined {
+  const e = l.edges;
+  if (!e || pitch < 0 || pitch > 127) return undefined;
+  return pitch > e.high ? 'above' : pitch < e.low ? 'below' : undefined;
+}
+
+/** The place a note is drawn on: its row's, or the edge band it lies beyond; none for a note between rows (a key a scale leaves out). */
+function placeOf(l: RollLayout, pitch: number): { at: number; size: number } | undefined {
+  const row = l.rows.get(Math.round(pitch));
+  if (row) return row;
+  const way = beyond(l, pitch);
+  if (!way) return undefined;
+  const e = l.edges!;
+  return { at: (way === 'above') === e.highAtEnd ? 1 - e.size : 0, size: e.size };
 }
 
 /** A box in pixels. */
@@ -70,10 +103,10 @@ export function timeAt(l: RollLayout, t: number, w: number, h: number): number {
 
 /**
  * A note's box on a box `w` × `h` (pixels), inset by `gap` on its row's sides so neighbours stay apart, and cut to the
- * view; none when its row isn't placed or it lies outside the view.
+ * view; none when its row isn't placed (unless the layout has edges and it lies beyond them) or it lies outside the view.
  */
 export function noteRect(l: RollLayout, n: { readonly start: number; readonly end: number; readonly pitch: number }, w: number, h: number, gap = 0): Rect | undefined {
-  const r = l.rows.get(Math.round(n.pitch));
+  const r = placeOf(l, n.pitch);
   if (!r) return undefined;
   const [v0, v1] = l.view;
   const t0 = Math.max(n.start, Math.min(v0, v1));
@@ -104,7 +137,7 @@ export function rollAt(l: RollLayout, x: number, y: number, w: number, h: number
 }
 
 /** A note's mark: a block (the default), a pill, a chevron pointing the way time runs, or a square (a drum's hit, its side the row's). */
-export type MarkShape = 'block' | 'pill' | 'chevron' | 'square';
+export type MarkShape = 'block' | 'pill' | 'chevron' | 'square' | 'dot';
 
 /** The smallest side, px, a shape keeps its shape at: below it every mark is a block (a glyph's roll, 48 px). */
 export const SHAPE_MIN = 4;
@@ -112,13 +145,14 @@ export const SHAPE_MIN = 4;
 /**
  * A mark's outline as points in pixels, for a shape drawn with straight sides (a block, a chevron, a square) in a box,
  * time running `across` (to the right) or `down` (a falling note's tip at its foot, where it meets the keys). A pill's
- * round ends are the renderer's (arcs); a square is the row's side, at the note's start.
+ * round ends are the renderer's (arcs); a square is the row's side, at the note's start, and a dot the circle in that square
+ * (`dotIn`), its points the square's.
  */
 export function markPoints(shape: MarkShape, r: Rect, direction: RollDirection): number[] {
   const { x, y, w, h } = r;
   const block = [x, y, x + w, y, x + w, y + h, x, y + h];
   if (Math.min(w, h) < SHAPE_MIN) return block;
-  if (shape === 'square') {
+  if (shape === 'square' || shape === 'dot') {
     const s = direction === 'across' ? Math.min(h, w) : Math.min(w, h);
     return direction === 'across' ? [x, y, x + s, y, x + s, y + s, x, y + s] : [x, y + h - s, x + s, y + h - s, x + s, y + h, x, y + h];
   }
@@ -129,4 +163,10 @@ export function markPoints(shape: MarkShape, r: Rect, direction: RollDirection):
   }
   const tip = Math.min(w * 0.7, h * 0.5);
   return [x, y, x + w / 2, y + tip * 0.45, x + w, y, x + w, y + h - tip, x + w / 2, y + h, x, y + h - tip];
+}
+
+/** A dot's circle: in the square at the note's start, a little inside it (Jambot's band hits on its step grid). */
+export function dotIn(r: Rect, direction: RollDirection): { x: number; y: number; radius: number } {
+  const s = Math.min(r.w, r.h);
+  return direction === 'across' ? { x: r.x + s / 2, y: r.y + s / 2, radius: s * 0.38 } : { x: r.x + s / 2, y: r.y + r.h - s / 2, radius: s * 0.38 };
 }
