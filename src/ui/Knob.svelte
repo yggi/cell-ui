@@ -6,6 +6,7 @@
    */
   import { stepValue } from './keys';
   import { follow } from './pointer';
+  import { slot } from './slots';
 
   interface Props {
     value: number;
@@ -48,6 +49,7 @@
   class="knob"
   role="slider"
   tabindex="0"
+  use:slot={() => ({ value, onmove })}
   aria-label={label}
   aria-valuemin="0"
   aria-valuemax="100"

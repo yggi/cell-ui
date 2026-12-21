@@ -15,6 +15,7 @@ export { default as Expand } from './Expand.svelte';
 export { default as Facets } from './Facets.svelte';
 export { default as Facts } from './Facts.svelte';
 export { default as Fader } from './Fader.svelte';
+export { default as FrontPanel } from './FrontPanel.svelte';
 export { default as Field } from './Field.svelte';
 export { default as Fit } from './Fit.svelte';
 export { default as Fold } from './Fold.svelte';
@@ -35,6 +36,7 @@ export { default as NoticeList } from './NoticeList.svelte';
 export { default as NumberField } from './NumberField.svelte';
 export { default as Palette } from './Palette.svelte';
 export { default as Pane } from './Pane.svelte';
+export { default as PanelModule } from './PanelModule.svelte';
 export { default as PatchIcon } from './PatchIcon.svelte';
 export { default as Pill } from './Pill.svelte';
 export { default as PlayButton } from './PlayButton.svelte';
@@ -67,6 +69,7 @@ export { commandOfKey, keysOf, listen, type Command, type Reach } from './comman
 export { Dialogs, type AskOptions, type ChoiceOptions, type CustomOptions, type OpenDialog, type TextOptions } from './dialogs';
 export { filtered, filtering, shown, toggled, type Facet, type FacetShown, type FacetValue, type Picked } from './facets';
 export { FINGERS, KEYED, SOFTEST, Touches, velocityAt, type Strike, type Struck } from './surface';
+export { TURN, slot, slotsIn, turnSlot, turned, type Slot, type Slotted, type Turn } from './slots';
 export {
   faceProblems,
   isChoiceKey,
