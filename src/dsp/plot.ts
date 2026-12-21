@@ -51,6 +51,10 @@ export interface RollMarks {
   lines?: readonly number[];
   /** Rows a faint line marks along their middle: a scale's notes. */
   marked?: readonly number[];
+  /** A note beyond the pitch rows drawn as a thin block at the edge it lies beyond, in a band this wide (a fraction of the side, `EDGE` as Jambot's): which way to move the octave. */
+  edges?: number;
+  /** How faint a `ghost` note is drawn (0.3 by default). */
+  ghosts?: number;
 }
 
 export interface PlotSpec {
@@ -443,9 +447,10 @@ export interface RollOptions {
   projection?: 'cartesian' | 'polar' | 'spiral';
   /**
    * Rows placed by the app (#56): the notes on a `rows` source of `RowPlace`s (`dsp/roll.ts`), not a semitone a row,
-   * time running `across` or falling `down` onto them, drawn by `marks`.
+   * time running `across` or falling `down` onto them, drawn by `marks`; `ticks: 'none'` leaves the time side unlabelled
+   * (a step grid's, counted in steps).
    */
-  placed?: { direction: RollDirection; marks?: RollMarks };
+  placed?: { direction: RollDirection; marks?: RollMarks; ticks?: 'none' };
 }
 
 /**
@@ -474,9 +479,11 @@ export const rollSpec = ({
   }
   // the rows' side is the app's places, its ticks the keys beside it; the time side runs either way
   const side: Axis = { dim: 'frequency', unit: 'midi', range: [0, 1], ticks: 'none' };
+  // the time side, in seconds, or in steps with no ticks (a step grid)
+  const along: Axis = placed.ticks === 'none' ? { ...time(view), ticks: 'none' } : time(view);
   const layer: Layer = { ...notes, options: { rows: 'placed' }, ...(placed.marks ? { marks: placed.marks } : {}) };
   return {
-    frame: placed.direction === 'across' ? { x: time(view), y: side, projection: 'cartesian' } : { x: side, y: time(view), projection: 'cartesian' },
+    frame: placed.direction === 'across' ? { x: along, y: side, projection: 'cartesian' } : { x: side, y: along, projection: 'cartesian' },
     layers: [layer],
     look,
   };

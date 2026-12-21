@@ -14,6 +14,8 @@ export interface NoteEvent {
   readonly group?: number;
   /** Who played it, by number: a roll on placed rows outlines it in that colour of its `marks.outlines` (#56). */
   readonly outline?: number;
+  /** From elsewhere, read only: a roll on placed rows draws it faint (`marks.ghosts`), a step grid never edits it. */
+  readonly ghost?: boolean;
 }
 
 /** The notes by start, with the longest's length, so the notes still sounding at a time are found from a start before it. */
