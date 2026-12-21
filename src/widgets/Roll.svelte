@@ -6,15 +6,19 @@
   A tap reports the time, the row and the note under it (`onpick`); an app's handles lie in `overlay` (decision 005).
   Wheel or pinch zooms time about the pointer, a drag pans, Shift and the wheel or the up and down arrows move the
   rows; the view and the rows are bindable. Redrawn only when they or the notes change; the playhead is an element.
+  On rows the app places (#56, `dsp/roll.ts`): a keyboard's own places (`places`, the keys drawn with them) or lanes
+  (`rows`), time running across or falling `down` onto the keys under it, each note drawn by `marks` (its group's
+  shape, its player's outline, the time heard); a tap maps back through the same layout.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { indexNotes, noteAt, type NoteEvent } from '../dsp/notes';
-  import { rollSpec } from '../dsp/plot';
+  import { rollSpec, type RollMarks } from '../dsp/plot';
+  import { rollAt, rollLayout, rowsOfKeys, type RollDirection, type RowPlace } from '../dsp/roll';
   import type { Geometry } from '../web/render';
   import type { Struck } from '../ui/surface';
   import Keys from './Keys.svelte';
-  import { chromaticRows, keysDown, noteName } from './keys/place';
+  import { chromaticRows, keysDown, noteName, type KeyPlace } from './keys/place';
   import Plot from './Plot.svelte';
   import { zoomPan } from './zoom';
   import type { RollPick } from './types';
@@ -46,6 +50,16 @@
     label?: string | undefined;
     overlay?: Snippet<[Geometry]> | undefined;
     onframe?: ((ms: number) => void) | undefined;
+    /** `down`: time falls from the top onto the keys under it (#56); across by default. */
+    direction?: RollDirection | undefined;
+    /** A keyboard's places (`keysAcross`, `keysDown`): the rows lie over them, and the keys are drawn with them. */
+    places?: readonly KeyPlace[] | undefined;
+    /** Or rows the app places itself, lanes among them, with no keys (a band's roll, a glyph). */
+    rows?: readonly RowPlace[] | undefined;
+    /** How a note on placed rows is drawn: its group's shape and opacity, its player's outline, the time heard, spans, lines. */
+    marks?: RollMarks | undefined;
+    /** The keys' height under a falling roll, as CSS takes it. */
+    keysHeight?: string | undefined;
   }
 
   let {
@@ -65,7 +79,17 @@
     label = 'Piano roll',
     overlay,
     onframe,
+    direction = 'across',
+    places,
+    rows: given,
+    marks,
+    keysHeight = '96px',
   }: Props = $props();
+
+  /** On rows placed by the app (a keyboard's, or its own lanes), and always when time falls. */
+  const placedRows = $derived<readonly RowPlace[] | undefined>(given ?? (places ? rowsOfKeys(places) : undefined));
+  const falling = $derived(direction === 'down');
+  const placed = $derived(falling || placedRows !== undefined);
 
   const index = $derived(indexNotes(notes));
   const length = $derived(duration ?? (index.end || 1));
@@ -79,9 +103,18 @@
     const widen = Math.max(0, 11 - (hi - lo));
     return [Math.max(0, lo - Math.floor(widen / 2)), Math.min(127, hi + Math.ceil(widen / 2))];
   });
-  const spec = $derived(rollSpec({ view: shown, pitches: span, playhead: false, colour, look }));
-  const sources = $derived({ notes: index });
+  // placed with no places given (a falling roll's default): the span's semitones, a row each, the lowest first
+  const laid = $derived<readonly RowPlace[]>(
+    placedRows ??
+      chromaticRows(span[0], span[1])
+        .reverse()
+        .map((r, i, all) => ({ row: r.note, at: i / all.length, size: 1 / all.length, ...(r.black ? { black: true } : {}) })),
+  );
+  const spec = $derived(rollSpec({ view: shown, pitches: span, playhead: false, colour, look, ...(placed ? { placed: { direction, ...(marks ? { marks } : {}) } } : {}) }));
+  const sources = $derived(placed ? { notes: index, rows: laid } : { notes: index });
   const rows = $derived(keysDown(chromaticRows(span[0], span[1])));
+  /** A placed roll's keys: the app's places, or the rows laid out as keys. */
+  const placedKeys = $derived<readonly KeyPlace[]>(places ?? laid.map((r) => ({ note: r.row, black: !!r.black, at: r.at * 100, size: r.size * 100 })));
   const at = $derived(playhead === undefined || playhead < shown[0] || playhead > shown[1] ? undefined : (playhead - shown[0]) / (shown[1] - shown[0]));
 
   let el: HTMLDivElement;
@@ -118,6 +151,13 @@
     from = undefined;
     if (!was || !onpick || Math.hypot(e.clientX - was.x, e.clientY - was.y) > 4) return;
     const r = el.getBoundingClientRect();
+    if (placed) {
+      const hit = rollAt(rollLayout(direction, shown, laid), e.clientX - r.left, e.clientY - r.top, r.width, r.height);
+      if (hit.row === undefined) return;
+      const i = noteAt(index, hit.time, hit.row);
+      onpick({ time: hit.time, pitch: hit.row, index: i, ...(i >= 0 ? { note: notes[i]! } : {}) });
+      return;
+    }
     const time = shown[0] + ((e.clientX - r.left) / r.width) * (shown[1] - shown[0]);
     const pitch = Math.round(span[1] + 0.5 - ((e.clientY - r.top) / r.height) * (span[1] - span[0] + 1) - 0.5);
     const i = noteAt(index, time, pitch);
@@ -125,12 +165,12 @@
   }
 </script>
 
-<div class="cell-ui-roll">
-  {#if keys}<Keys keys={rows} direction="down" {sounding} shown={toRead} {onnote} {name} label="{label}: its keys" />{/if}
+<div class="cell-ui-roll" class:falling>
+  {#if keys && !falling}<Keys keys={placed ? placedKeys : rows} direction="down" {sounding} shown={toRead} {onnote} {name} label="{label}: its keys" />{/if}
   <div
     class="roll"
     bind:this={el}
-    onwheel={wheel}
+    onwheel={falling ? undefined : wheel}
     onpointerdown={down}
     onpointermove={zoom.move}
     onpointerup={up}
@@ -144,8 +184,13 @@
     aria-valuetext="{shown[0].toFixed(2)} to {shown[1].toFixed(2)} s, {name(span[0])} to {name(span[1])}"
   >
     <Plot {spec} {sources} live={false} {label} {overlay} {onframe} />
-    {#if at !== undefined}<i class="playhead" style:left="{at * 100}%"></i>{/if}
+    {#if at !== undefined}<i class="playhead" class:across={falling} style:left={falling ? undefined : `${at * 100}%`} style:bottom={falling ? `${at * 100}%` : undefined}></i>{/if}
   </div>
+  {#if keys && falling}
+    <div class="under" style:height={keysHeight}>
+      <Keys keys={placedKeys} direction="across" {sounding} shown={toRead} {onnote} {name} label="{label}: its keys" />
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -162,6 +207,24 @@
     height: 100%;
     touch-action: none;
     cursor: grab;
+  }
+  .falling {
+    flex-direction: column;
+  }
+  .falling .roll {
+    height: auto;
+    min-height: 0;
+  }
+  .under {
+    flex: none;
+    display: flex;
+  }
+  .playhead.across {
+    top: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 1.5px;
   }
   .playhead {
     position: absolute;

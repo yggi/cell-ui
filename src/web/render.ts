@@ -16,6 +16,7 @@ import { MEMORY_SIDE, Phosphor, phosphorTable } from '../dsp/phosphor';
 import { eachVisible, type NoteIndex } from '../dsp/notes';
 import { foldOctaves, type Spectrogram } from '../dsp/spectrogram';
 import { triggerAt } from '../dsp/trigger';
+import { SHAPE_MIN, markPoints, noteRect, rollLayout, timeAt, type RollLayout, type RowPlace } from '../dsp/roll';
 import type { Supply, SpectrumSupply, TraceSupply } from './supply';
 import type { Tap } from './tap';
 import { lookOf, type Look, type Token } from './tokens';
@@ -39,7 +40,7 @@ export interface TakePeaks {
 }
 
 /** What `<Plot sources={…}>` maps a layer's `source` to. */
-export type Source = Tap | Take | Spectrogram | NoteIndex | Supply<unknown> | number | (() => number) | undefined;
+export type Source = Tap | Take | Spectrogram | NoteIndex | Supply<unknown> | readonly RowPlace[] | number | (() => number) | undefined;
 
 /** The part of a 2D context the renderer uses: a canvas's, an OffscreenCanvas's, or a test's recorder. */
 export type Ctx = Pick<
@@ -58,6 +59,9 @@ export type Ctx = Pick<
   | 'drawImage'
   | 'createLinearGradient'
   | 'createConicGradient'
+  | 'arc'
+  | 'rect'
+  | 'setLineDash'
 > & {
   imageSmoothingEnabled: boolean;
   strokeStyle: unknown;
@@ -188,6 +192,9 @@ interface LayerState {
   pitch?: { hz: number } | undefined;
   /** A roll's colour for each MIDI note, made once. */
   colours?: string[];
+  /** A placed roll's layout, made again when its rows or its view change. */
+  layout?: RollLayout;
+  rowsOf?: readonly RowPlace[];
   /** A roll's colour for each group, made as a group is first drawn. */
   groups?: string[];
   /** A figure's: the forks, its memory (and p7's flash), its points this frame, where its beam was last. */
@@ -525,6 +532,11 @@ export class Renderer {
       }
       case 'events': {
         if (!isNotes(source)) return;
+        if (layer.options?.rows === 'placed') {
+          const rows = a.sources.rows;
+          if (Array.isArray(rows)) this.placedRoll(ctx, g, layer, s, source, rows as readonly RowPlace[], a);
+          return;
+        }
         const lo = Math.min(g.y.lo, g.y.hi);
         const hi = Math.max(g.y.lo, g.y.hi);
         // the black keys' rows shaded, so a pitch is read across the roll (a semitone a row, on a midi axis)
@@ -850,6 +862,158 @@ export class Renderer {
     s.read = supply.count;
     s.readOf = supply.latest;
     return supply.latest ? dbBandsInto(supply.latest, s.centres!, perOctave, s.db!, floor) : s.db!.fill(floor);
+  }
+
+  /**
+   * A roll on rows the app placed (#56, `dsp/roll.ts`): time across or falling down, the black keys' bands shaded, a
+   * scale's rows lined, bars dashed, spans ringed, each note its group's shape filled by its pitch (or its group, or
+   * the beam), outlined in its player's colour off a halo of the ground, the notes before the time heard faded and
+   * those after it filled faint, and a line at the time heard.
+   */
+  private placedRoll(ctx: Ctx, g: Geometry, layer: Layer, s: LayerState, ix: NoteIndex, rows: readonly RowPlace[], a: DrawArgs): void {
+    const t = a.tokens;
+    const m = layer.marks ?? {};
+    const down = g.x.axis.dim !== 'time';
+    const tAxis = down ? g.y : g.x;
+    const view: [number, number] = [tAxis.lo, tAxis.hi];
+    if (s.rowsOf !== rows || s.layout?.direction !== (down ? 'down' : 'across') || s.layout.view[0] !== view[0] || s.layout.view[1] !== view[1]) {
+      s.rowsOf = rows;
+      s.layout = rollLayout(down ? 'down' : 'across', view, rows);
+    }
+    const l = s.layout!;
+    const { x: bx, y: by, w: bw, h: bh } = g.box;
+    const dpr = a.dpr;
+    // under the notes: the black keys' bands, a scale's rows, the bars
+    ctx.fillStyle = t['--cell-ui-grid'];
+    ctx.globalAlpha = 0.35;
+    for (const r of rows) {
+      if (!r.black) continue;
+      if (down) ctx.fillRect(bx + r.at * bw, by, r.size * bw, bh);
+      else ctx.fillRect(bx, by + r.at * bh, bw, r.size * bh);
+    }
+    ctx.globalAlpha = 1;
+    const line = (x0: number, y0: number, x1: number, y1: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    };
+    ctx.lineWidth = dpr;
+    if (m.marked?.length) {
+      ctx.strokeStyle = t['--cell-ui-beam'];
+      ctx.globalAlpha = 0.2;
+      for (const row of m.marked) {
+        const r = l.rows.get(row);
+        if (!r) continue;
+        const c = r.at + r.size / 2;
+        if (down) line(bx + c * bw, by, bx + c * bw, by + bh);
+        else line(bx, by + c * bh, bx + bw, by + c * bh);
+      }
+    }
+    const dashed = (on: boolean) => ctx.setLineDash(on ? [3 * dpr, 4 * dpr] : []);
+    if (m.lines?.length) {
+      ctx.strokeStyle = t['--cell-ui-ink'];
+      ctx.globalAlpha = 0.4;
+      dashed(true);
+      for (const at of m.lines) {
+        const p = timeAt(l, at, bw, bh);
+        if (down) line(bx, by + p, bx + bw, by + p);
+        else line(bx + p, by, bx + p, by + bh);
+      }
+      dashed(false);
+    }
+    ctx.globalAlpha = 1;
+    // the notes, in the groups' order bottom to top where one is given
+    const order = m.order;
+    const seen: number[] = [];
+    eachVisible(ix, Math.min(...view), Math.max(...view), -Infinity, Infinity, (i) => seen.push(i));
+    if (order?.length) {
+      const rank = (gp: number | undefined) => (gp === undefined ? -1 : order.indexOf(gp));
+      seen.sort((p, q) => rank(ix.notes[p]!.group) - rank(ix.notes[q]!.group) || p - q);
+    }
+    const colours = (s.colours ??= Array.from({ length: 128 }, (_, p) => pitchHex(p)));
+    const groups = (s.groups ??= []);
+    const now = m.now;
+    const gap = dpr;
+    for (const i of seen) {
+      const n = ix.notes[i]!;
+      const box = noteRect(l, n, bw, bh, gap);
+      if (!box || box.w <= 0 || box.h <= 0) continue;
+      const r = { x: bx + box.x, y: by + box.y, w: box.w, h: box.h };
+      const shape = n.group === undefined ? 'block' : (m.shapes?.[n.group] ?? 'block');
+      const alpha = (n.group === undefined ? 1 : (m.alphas?.[n.group] ?? 1)) * (now !== undefined && n.end <= now ? (m.past ?? 0.5) : 1);
+      const fillAlpha = now !== undefined && n.start > now ? (m.ahead ?? 0.4) : 0.35 + 0.65 * (n.velocity ?? 1);
+      const path = () => {
+        ctx.beginPath();
+        if (shape === 'pill' && Math.min(r.w, r.h) >= SHAPE_MIN) {
+          const k = Math.min(r.w, r.h) / 2;
+          if (down) {
+            ctx.moveTo(r.x, r.y + k);
+            ctx.arc(r.x + k, r.y + k, k, Math.PI, 0);
+            ctx.lineTo(r.x + r.w, r.y + r.h - k);
+            ctx.arc(r.x + k, r.y + r.h - k, k, 0, Math.PI);
+          } else {
+            ctx.moveTo(r.x + k, r.y);
+            ctx.lineTo(r.x + r.w - k, r.y);
+            ctx.arc(r.x + r.w - k, r.y + k, k, -Math.PI / 2, Math.PI / 2);
+            ctx.lineTo(r.x + k, r.y + r.h);
+            ctx.arc(r.x + k, r.y + k, k, Math.PI / 2, (3 * Math.PI) / 2);
+          }
+        } else {
+          const pts = markPoints(shape, r, l.direction);
+          ctx.moveTo(pts[0]!, pts[1]!);
+          for (let k = 2; k < pts.length; k += 2) ctx.lineTo(pts[k]!, pts[k + 1]!);
+        }
+        ctx.closePath();
+      };
+      const outline = n.outline === undefined ? undefined : m.outlines?.[n.outline];
+      if (outline) {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = t['--cell-ui-face'];
+        ctx.lineWidth = 3.5 * dpr;
+        path();
+        ctx.stroke();
+      }
+      ctx.fillStyle =
+        layer.colour === 'pitch'
+          ? colours[Math.max(0, Math.min(127, Math.round(n.pitch)))]!
+          : layer.colour === 'group' && n.group !== undefined
+            ? (groups[n.group] ??= groupHex(n.group))
+            : t['--cell-ui-beam'];
+      ctx.globalAlpha = alpha * fillAlpha;
+      path();
+      ctx.fill();
+      if (outline) {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.5 * dpr;
+        path();
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+    // over them: the spans ringed, and the time heard
+    if (m.spans?.length) {
+      ctx.lineWidth = 1.5 * dpr;
+      dashed(true);
+      for (const sp of m.spans) {
+        const p0 = timeAt(l, sp.from, bw, bh);
+        const p1 = timeAt(l, sp.to, bw, bh);
+        ctx.strokeStyle = sp.colour;
+        ctx.beginPath();
+        if (down) ctx.rect(bx + dpr, by + Math.min(p0, p1), bw - 2 * dpr, Math.abs(p1 - p0));
+        else ctx.rect(bx + Math.min(p0, p1), by + dpr, Math.abs(p1 - p0), bh - 2 * dpr);
+        ctx.stroke();
+      }
+      dashed(false);
+    }
+    if (now !== undefined && now >= Math.min(...view) && now <= Math.max(...view)) {
+      const p = timeAt(l, now, bw, bh);
+      ctx.strokeStyle = t['--cell-ui-marker'];
+      ctx.lineWidth = 2 * dpr;
+      if (down) line(bx, by + p, bx + bw, by + p);
+      else line(bx + p, by, bx + p, by + bh);
+    }
   }
 
   /** A paint that colours along the x axis by pitch: a gradient across a cartesian frame, round a polar one. */

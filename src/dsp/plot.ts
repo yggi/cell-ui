@@ -2,6 +2,7 @@
 // that refuses a layer the frame cannot draw (with a message, never a blank), and the presets as specs.
 
 import { UNITS, type Axis, type Dim, type Projection, type Unit } from './axis';
+import type { MarkShape, RollDirection } from './roll';
 
 export interface Frame {
   x: Axis;
@@ -26,6 +27,30 @@ export interface Layer {
   z?: Axis;
   /** How the layer is coloured (decision 003): by pitch where it yields frequency, else the look's beam; a roll's notes by their group (decision 008). */
   colour?: 'pitch' | 'ramp' | 'beam' | 'group';
+  /** A roll's marks on its placed rows (#56, `events` with a `rows` source). */
+  marks?: RollMarks;
+}
+
+/** How a roll on placed rows draws its notes and what lies under them (#56): plain data, an app's colours resolved. */
+export interface RollMarks {
+  /** Each group's shape, by its number; a block where none is given. */
+  shapes?: readonly MarkShape[];
+  /** Each group's opacity, by its number (a voice that doesn't sound here, the band behind the lead); 1 where none is given. */
+  alphas?: readonly number[];
+  /** The colours a note's `outline` names, by number, kept off its fill by a halo of the ground. */
+  outlines?: readonly string[];
+  /** The groups drawn bottom to top; in the notes' own order where none is given. */
+  order?: readonly number[];
+  /** The time heard, s: a line across, the notes ended before it at `past` opacity and those not yet begun filled at `ahead`. */
+  now?: number;
+  past?: number;
+  ahead?: number;
+  /** Spans of time ringed, dashed, each in its colour: a bar a motif came from. */
+  spans?: readonly { readonly from: number; readonly to: number; readonly colour: string }[];
+  /** Times a dashed line marks across the rows: each bar's start. */
+  lines?: readonly number[];
+  /** Rows a faint line marks along their middle: a scale's notes. */
+  marked?: readonly number[];
 }
 
 export interface PlotSpec {
@@ -416,6 +441,11 @@ export interface RollOptions {
   mark?: 'rects' | 'dots';
   look?: string;
   projection?: 'cartesian' | 'polar' | 'spiral';
+  /**
+   * Rows placed by the app (#56): the notes on a `rows` source of `RowPlace`s (`dsp/roll.ts`), not a semitone a row,
+   * time running `across` or falling `down` onto them, drawn by `marks`.
+   */
+  placed?: { direction: RollDirection; marks?: RollMarks };
 }
 
 /**
@@ -432,14 +462,25 @@ export const rollSpec = ({
   mark = 'rects',
   look = 'flat',
   projection = 'cartesian',
-}: RollOptions): PlotSpec => ({
-  frame: { x: time(view), y: { dim: 'frequency', unit: 'midi', range: [pitches[0] - 0.5, pitches[1] + 0.5], ticks: 'notes' }, projection },
-  layers: [
-    { source: 'notes', reading: 'events', mark, z: { dim: 'level', unit: 'FS', range: [0, 1] }, colour, options: { rows } },
-    ...(playhead ? [{ source: 'playhead', reading: 'playhead', mark: 'needle' } as const] : []),
-  ],
-  look,
-});
+  placed,
+}: RollOptions): PlotSpec => {
+  const notes: Layer = { source: 'notes', reading: 'events', mark, z: { dim: 'level', unit: 'FS', range: [0, 1] }, colour, options: { rows } };
+  if (!placed) {
+    return {
+      frame: { x: time(view), y: { dim: 'frequency', unit: 'midi', range: [pitches[0] - 0.5, pitches[1] + 0.5], ticks: 'notes' }, projection },
+      layers: [notes, ...(playhead ? [{ source: 'playhead', reading: 'playhead', mark: 'needle' } as const] : [])],
+      look,
+    };
+  }
+  // the rows' side is the app's places, its ticks the keys beside it; the time side runs either way
+  const side: Axis = { dim: 'frequency', unit: 'midi', range: [0, 1], ticks: 'none' };
+  const layer: Layer = { ...notes, options: { rows: 'placed' }, ...(placed.marks ? { marks: placed.marks } : {}) };
+  return {
+    frame: placed.direction === 'across' ? { x: time(view), y: side, projection: 'cartesian' } : { x: side, y: time(view), projection: 'cartesian' },
+    layers: [layer],
+    look,
+  };
+};
 
 /**
  * A tuner (yggi/cell-ui#12): how far a held pitch is from its note, a needle on a cents axis, the band counted in

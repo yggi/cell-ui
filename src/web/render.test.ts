@@ -531,6 +531,73 @@ describe('the piano roll (#11)', () => {
   });
 });
 
+describe('a roll on placed rows (#56)', () => {
+  const rows = [
+    { row: 60, at: 0, size: 0.5 },
+    { row: 62, at: 0.5, size: 0.5 },
+    { row: 61, at: 0.35, size: 0.3, black: true },
+  ];
+  const notes = indexNotes([
+    { start: 0, end: 1, pitch: 60, group: 0 },
+    { start: 2, end: 3, pitch: 62, group: 1, outline: 0 },
+    { start: 1, end: 2, pitch: 61, group: 2 },
+  ]);
+  const marks = { shapes: ['block', 'chevron', 'pill'] as const, outlines: ['#ff00aa'], order: [1, 0, 2], now: 1.5, past: 0.5, ahead: 0.4 };
+
+  it('falls onto the keys: time up the box, each note over its key, in its group’s order, the time heard a line', () => {
+    const r = new Renderer(rollSpec({ view: [0, 4], placed: { direction: 'down', marks: { ...marks, shapes: [...marks.shapes] } } }));
+    const { ctx, calls } = recorder();
+    r.draw(ctx, args({ width: 200, height: 100, sources: { notes, rows } }));
+    const fills = calls.filter((c) => c.op === 'fill');
+    // three notes, the lead's chevron (group 1) first as `order` asks, then the block, then the pill
+    expect(fills.map((c) => c.style)).toEqual([pitchHex(62), pitchHex(60), pitchHex(61)]);
+    // the block of C4, 0 to 1 s, at the foot of the left column; ended before the time heard: at half
+    const fillAt = calls.indexOf(fills[1]!);
+    const block = calls
+      .slice(0, fillAt)
+      .filter((c) => c.op === 'moveTo')
+      .at(-1)!.args;
+    expect(block[0]).toBeCloseTo(0.5, 9);
+    expect(block[1]).toBeCloseTo(75, 9);
+    expect(fills[1]!.alpha).toBeCloseTo(0.5, 9);
+    // the chevron, not begun: filled at `ahead`
+    expect(fills[0]!.alpha).toBeCloseTo(0.4, 9);
+    // outlined in its player's colour, over a halo of the ground
+    const strokes = calls.filter((c) => c.op === 'stroke').map((c) => c.style);
+    expect(strokes).toContain('#ff00aa');
+    expect(strokes.indexOf(LOOKS.amber!.tokens['--cell-ui-face'])).toBeLessThan(strokes.indexOf('#ff00aa'));
+    // the time heard: a line across at 1.5 s of 4, in the marker
+    const now = calls.filter((c) => c.op === 'moveTo').at(-1)!.args;
+    expect(now[1]).toBeCloseTo(100 * (1 - 1.5 / 4), 9);
+    // the black key's band shaded, a column over the seam
+    expect(calls.some((c) => c.op === 'fillRect' && c.args[0] === 70 && c.args[2] === 60)).toBe(true);
+  });
+
+  it('runs across with the same rows down the side, and draws nothing of a row it isn’t given', () => {
+    const r = new Renderer(rollSpec({ view: [0, 4], placed: { direction: 'across' } }));
+    const { ctx, calls } = recorder();
+    r.draw(
+      ctx,
+      args({
+        width: 400,
+        height: 100,
+        sources: {
+          notes: indexNotes([
+            { start: 1, end: 2, pitch: 62 },
+            { start: 1, end: 2, pitch: 64 },
+          ]),
+          rows,
+        },
+      }),
+    );
+    const fills = calls.filter((c) => c.op === 'fill');
+    expect(fills).toHaveLength(1);
+    const at = calls.find((c) => c.op === 'moveTo')!.args;
+    expect(at[0]).toBeCloseTo(100, 9);
+    expect(at[1]).toBeCloseTo(50.5, 9);
+  });
+});
+
 describe('the tuner’s needle (#12)', () => {
   const tokens = LOOKS.flat!.tokens;
   it('shades the band in tune and draws the needle at the cents, in the core in tune and the warning out of it', () => {
