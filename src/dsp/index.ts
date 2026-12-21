@@ -44,6 +44,7 @@ export {
   type Memory,
   type PlotSpec,
   type ReadingKind,
+  type RollMarks,
   type RollOptions,
   type ScopeOptions,
   type Shape,
@@ -52,6 +53,22 @@ export {
   type WaterfallOptions,
   type WaveformOptions,
 } from './plot';
+export {
+  SHAPE_MIN,
+  evenRows,
+  laneRows,
+  markPoints,
+  noteRect,
+  rollAt,
+  rollLayout,
+  rowsOfKeys,
+  timeAt,
+  type MarkShape,
+  type Rect,
+  type RollDirection,
+  type RollLayout,
+  type RowPlace,
+} from './roll';
 export { LogAxis, bandCentres, dbBandsInto, logBands, logBandsInto, type BandOptions, type DbSpectrum } from './bands';
 export { Spectra, autocorrelation, fft, hann, isPowerOfTwo, spectrumOf, type Spectrum } from './fft';
 export { Ballistics, CLIP, amplitudeOf, dbOf, levelOf, rms, type BallisticsOptions, type Level, type Metered } from './level';

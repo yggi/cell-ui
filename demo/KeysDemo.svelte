@@ -7,6 +7,59 @@
   import { LOOK_SAMPLES } from '../src/dsp/tuning';
   import type { Tap } from '../src/web/tap';
   import { Keys, Pads, Roll, Tuner, noteName, type Pad, type RollPick, type Struck } from '../src/widgets';
+  import { keyboardLayout, keysAcross } from '../src/widgets/keys/place';
+  import { laneRows } from '../src/dsp/roll';
+  import type { RollMarks } from '../src/dsp/plot';
+
+  // A band on one grid and a lead falling onto its keys (#56): 4 bars of 16 steps at 120 bpm, a step 0.125 s; the lead
+  // a chevron, the chords pills, the bass blocks, the drums squares in a strip of three rows (1000 kick, 1001 snare,
+  // 1002 hats); a player's notes outlined in their colour, a bar ringed where a motif came from.
+  const STEP = 0.125;
+  const band: NoteEvent[] = [];
+  const lead = [72, 74, 76, 79, 76, 74, 72, 71];
+  for (let bar = 0; bar < 4; bar++) {
+    const t = bar * 16 * STEP;
+    const root = [60, 57, 53, 55][bar]!;
+    for (const p of [root, root + 4, root + 7]) band.push({ start: t, end: t + 15 * STEP, pitch: p, group: 1 });
+    for (let b = 0; b < 4; b++) band.push({ start: t + b * 4 * STEP, end: t + (b * 4 + 3) * STEP, pitch: root - 24, group: 2 });
+    lead.forEach((p, i) => band.push({ start: t + i * 2 * STEP, end: t + (i * 2 + 1.6) * STEP, pitch: p - (bar % 2) * 2, group: 0, ...(bar === 2 ? { outline: 0 } : {}) }));
+    for (let k = 0; k < 16; k++) {
+      if (k % 2 === 0) band.push({ start: t + k * STEP, end: t + (k + 0.8) * STEP, pitch: 1002, group: 3 });
+      if (k % 8 === 0) band.push({ start: t + k * STEP, end: t + (k + 0.8) * STEP, pitch: 1000, group: 3 });
+      if (k % 8 === 4) band.push({ start: t + k * STEP, end: t + (k + 0.8) * STEP, pitch: 1001, group: 3 });
+    }
+  }
+  const bandRows = laneRows([
+    { rows: Array.from({ length: 34 }, (_, i) => 81 - i).concat(Array.from({ length: 28 }, (_, i) => 47 - i)), share: 5 },
+    { rows: [1002, 1001, 1000], share: 1 },
+  ]);
+  let now = $state(0);
+  const clock = setInterval(() => (now = (now + STEP) % (64 * STEP)), STEP * 1000);
+  onDestroy(() => clearInterval(clock));
+  const bandMarks = $derived<RollMarks>({
+    shapes: ['chevron', 'pill', 'block', 'square'],
+    order: [1, 2, 3, 0],
+    outlines: ['#ff4fa3'],
+    now,
+    past: 0.5,
+    spans: [{ from: 4, to: 6, colour: '#ff4fa3' }],
+    lines: [0, 2, 4, 6],
+  });
+  // Counted plainly and shown on a timer: state written inside the draw would draw again.
+  let bandAvg = 0;
+  let bandCount = 0;
+  let bandMs = $state(0);
+  let bandDraws = $state(0);
+  const drewBand = (ms: number) => ((bandAvg += (ms - bandAvg) * 0.1), bandCount++);
+  const bandShown = setInterval(() => ((bandMs = bandAvg), (bandDraws = bandCount)), 200);
+  onDestroy(() => clearInterval(bandShown));
+  // the lead alone, falling onto a keyboard's own places: every key, or the scale's alone, each wider
+  const leadNotes = band.filter((n) => n.group === 0);
+  const fullKeys = keysAcross(keyboardLayout(65, 84));
+  const scaleNotes = [65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84];
+  const scaleKeys = scaleNotes.map((note, i) => ({ note, black: false, at: (100 * i) / scaleNotes.length, size: 100 / scaleNotes.length }));
+  const fallView = $derived<[number, number]>([now - 1, now + 2]);
+  const fallMarks = $derived<RollMarks>({ shapes: ['chevron'], outlines: ['#ff4fa3'], now, past: 0.6, ahead: 0.4, lines: [0, 2, 4, 6] });
 
   let audio: AudioContext | undefined;
   const voices = new Map<number, { osc: OscillatorNode; gain: GainNode }>();
@@ -160,6 +213,25 @@
 </section>
 
 <section>
+  <h2>A band's roll, and a lead falling onto its keys</h2>
+  <div class="roll" data-shot="roll-band">
+    <Roll notes={band} rows={bandRows} view={[0, 8]} marks={bandMarks} keys={false} onframe={drewBand} label="The band, four voices on one grid" />
+  </div>
+  <div class="row">
+    <span class="cost" data-band-ms={bandMs.toFixed(2)}>{band.length} notes, redrawn each step: {bandMs.toFixed(2)} ms a draw, {bandDraws} draws</span>
+    <div class="glyph" data-shot="roll-glyph"><Roll notes={band} rows={bandRows} view={[0, 8]} marks={bandMarks} keys={false} label="The band as a glyph" /></div>
+  </div>
+  <div class="falls">
+    <div class="fall" data-shot="roll-falling">
+      <Roll notes={leadNotes} direction="down" places={fullKeys} view={fallView} marks={fallMarks} label="The lead, falling onto every key" />
+    </div>
+    <div class="fall" data-shot="roll-falling-scale">
+      <Roll notes={leadNotes} direction="down" places={scaleKeys} view={fallView} marks={fallMarks} label="The lead, falling onto the scale's keys alone" />
+    </div>
+  </div>
+</section>
+
+<section>
   <h2>Tuner</h2>
   <div class="tuner" data-shot="tuner"><Tuner tap={tuneTap} bind:tuning {onlook} /></div>
   <div class="row">
@@ -198,6 +270,18 @@
   }
   .roll {
     height: 260px;
+  }
+  .glyph {
+    width: 48px;
+    height: 48px;
+  }
+  .falls {
+    display: flex;
+    gap: 1rem;
+  }
+  .fall {
+    flex: 1;
+    height: 360px;
   }
   .roll.tall {
     height: 360px;

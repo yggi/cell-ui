@@ -23,7 +23,8 @@ export interface Axis {
   wrap?: { period: number; step?: number };
   /** The values at the axis's two ends, in its unit; `auto` and `follow` are the renderer's to fill. */
   range?: [number, number] | 'auto' | 'follow';
-  ticks?: 'auto' | 'octaves' | 'notes' | 'decades' | 'bars';
+  /** `none`: a side whose places are drawn by the view (a roll's rows placed as keys). */
+  ticks?: 'auto' | 'octaves' | 'notes' | 'decades' | 'bars' | 'none';
 }
 
 /** What a conversion may need: the source's rate, a tempo, the A4 reference, the loudest level seen. */
@@ -235,6 +236,7 @@ export function ticksOf(p: Placed, fit?: { px: number; along: 'x' | 'y' }): Tick
 function ticksIn(p: Placed): Tick[] {
   const { axis } = p;
   const out: Tick[] = [];
+  if (axis.ticks === 'none') return out;
   const [a, b] = [valueAt(p, 0), valueAt(p, 1)];
   const lo = Math.min(a, b);
   const hi = Math.max(a, b);
