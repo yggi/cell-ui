@@ -15,7 +15,9 @@ Keys and pads already share one surface (decision 011) that places them; a roll 
   `markPoints` draws a note's shape, `block`, `pill`, `chevron` (pointing where time goes), `square` or `dot` (`dotIn`, a hit on a step grid), and a shape under `SHAPE_MIN` (4 px) falls back to a block, filled as a rectangle.
 - **The Plot carries it:** `rollSpec(…, { placed: { direction, marks } })` frames time and a side of placed rows (`ticks: 'none'`), and the renderer draws an `events` layer with `rows: 'placed'` from its `rows` source: black rows banded, marked rows lined, bar lines dashed, the notes in the group order given, each in its group's shape and alpha, the past dimmed, the ahead faint, an `outline` a ring over a halo, spans ringed and the now line on top.
   `RollMarks` holds all of it by group: what a part looks like is the app's choice, made once, never per note.
+  A group's fill (`colours`) or a row's (`rowColours`) may stand over the layer's colouring, and every colour in the marks may be a CSS custom property (`var(--source-1)`): `Roll` and `StepGrid` resolve them where they stand (`web/tokens.ts`'s `resolveMarks`), since a canvas reads no CSS.
 - **`Roll` takes it:** `direction="down"` falls onto `Keys` drawn under it, on the keys' own places (`places`) or evenly; `rows` lays any rows (lanes included); `marks` styles them; `NoteEvent.outline` rings a note.
+  `ticks: 'none'` leaves the time side unlabelled, for a roll counted in steps or one whose time the app shows itself.
   A roll given neither stays as it was, even rows across, so no consumer moves.
 - The step grid (#57) is the next view on the same rows.
 

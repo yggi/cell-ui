@@ -1,5 +1,5 @@
 // The step grid (yggi/cell-ui#57) in headless Chromium, on the demo: a tap toggling a cell on and off, a drag along a
-// row setting its length, a drag down a column editing nothing, the keys (arrows, Enter, Shift and an arrow,
+// row setting its length (reported once, on letting go), a drag down a column editing nothing, the keys (arrows, Enter, Shift and an arrow,
 // Delete) with the label saying where the cursor is, a touch drag not scrolling the page; and 64 steps × 48 rows
 // drawing nothing again as the step heard moves, and redrawn on an edit in 2 ms or less (the median of ten). By hand, not in verify (about 15 s):
 //   node tools/steps/e2e.mjs        (starts Vite on a free port, and stops it)
@@ -52,7 +52,7 @@ try {
   }
   await page.mouse.up();
   check((await last()) === 'set 74 20 4', `a drag along a row sets its length: ${await last()}`);
-  check((await edits()) - before === 3, `an edit each step the length changed, none on letting go: ${(await edits()) - before}`);
+  check((await edits()) - before === 1, `reported once, on letting go (commit="release"): ${(await edits()) - before} edits`);
 
   // a drag down a column from that cell: the row it went down on is kept, so it edits nothing more
   const down0 = await edits();
@@ -108,7 +108,9 @@ try {
   const onPhone = phone.locator('[data-shot=steps-lead] .grid');
   await onPhone.scrollIntoViewIfNeeded();
   const action = await onPhone.evaluate((el) => getComputedStyle(el).touchAction);
-  check(action === 'none', `a touch on the grid is the grid's, not the page's scroll: touch-action ${action}`);
+  check(action === 'pan-y', `a grid in a sheet leaves the page its scrolling up and down: touch-action ${action}`);
+  const kitAction = await phone.locator('[data-shot=steps-kit] .grid').evaluate((el) => getComputedStyle(el).touchAction);
+  check(kitAction === 'none', `a grid of its own keeps every touch: touch-action ${kitAction}`);
   await phone.close();
   check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join('; ')}` : ''}`);
 } finally {

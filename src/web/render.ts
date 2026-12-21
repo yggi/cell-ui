@@ -985,11 +985,13 @@ export class Renderer {
         ctx.stroke();
       }
       ctx.fillStyle =
-        layer.colour === 'pitch'
+        m.rowColours?.get(Math.round(n.pitch)) ??
+        (n.group !== undefined ? m.colours?.[n.group] : undefined) ??
+        (layer.colour === 'pitch'
           ? colours[Math.max(0, Math.min(127, Math.round(n.pitch)))]!
           : layer.colour === 'group' && n.group !== undefined
             ? (groups[n.group] ??= groupHex(n.group))
-            : t['--cell-ui-beam'];
+            : t['--cell-ui-beam']);
       ctx.globalAlpha = alpha * fillAlpha;
       // a block is a rectangle: filled as one, no path to build (a step grid's thousand cells)
       if (outline || (shape !== 'block' && Math.min(r.w, r.h) >= SHAPE_MIN)) {

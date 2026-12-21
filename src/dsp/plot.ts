@@ -55,6 +55,10 @@ export interface RollMarks {
   edges?: number;
   /** How faint a `ghost` note is drawn (0.3 by default). */
   ghosts?: number;
+  /** Each group's fill, by its number, over the layer's colouring (an app's own and a band's: teal and amber). */
+  colours?: readonly string[];
+  /** Each row's fill, by its row, over the groups' and the layer's (a scale's rows in the app's own palette). */
+  rowColours?: ReadonlyMap<number, string>;
 }
 
 export interface PlotSpec {

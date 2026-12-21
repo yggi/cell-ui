@@ -16,6 +16,7 @@
   import { rollSpec, type RollMarks } from '../dsp/plot';
   import { rollAt, rollLayout, rowsOfKeys, type RollDirection, type RowPlace } from '../dsp/roll';
   import type { Geometry } from '../web/render';
+  import { resolveMarks } from '../web/tokens';
   import type { Struck } from '../ui/surface';
   import Keys from './Keys.svelte';
   import { chromaticRows, keysDown, noteName, type KeyPlace } from './keys/place';
@@ -60,6 +61,8 @@
     marks?: RollMarks | undefined;
     /** The keys' height under a falling roll, as CSS takes it. */
     keysHeight?: string | undefined;
+    /** The time side's labels on placed rows: `none` for a roll counted in steps, or one whose time an app shows itself. */
+    ticks?: 'none' | undefined;
   }
 
   let {
@@ -84,6 +87,7 @@
     rows: given,
     marks,
     keysHeight = '96px',
+    ticks,
   }: Props = $props();
 
   /** On rows placed by the app (a keyboard's, or its own lanes), and always when time falls. */
@@ -110,7 +114,19 @@
         .reverse()
         .map((r, i, all) => ({ row: r.note, at: i / all.length, size: 1 / all.length, ...(r.black ? { black: true } : {}) })),
   );
-  const spec = $derived(rollSpec({ view: shown, pitches: span, playhead: false, colour, look, ...(placed ? { placed: { direction, ...(marks ? { marks } : {}) } } : {}) }));
+  // the marks' colours resolved where the roll stands, so an app may name its own (`var(--source-1)`) for the canvas
+  let host = $state<HTMLDivElement>();
+  const drawn = $derived(marks && host ? resolveMarks(host, marks) : marks);
+  const spec = $derived(
+    rollSpec({
+      view: shown,
+      pitches: span,
+      playhead: false,
+      colour,
+      look,
+      ...(placed ? { placed: { direction, ...(drawn ? { marks: drawn } : {}), ...(ticks ? { ticks } : {}) } } : {}),
+    }),
+  );
   const sources = $derived(placed ? { notes: index, rows: laid } : { notes: index });
   const rows = $derived(keysDown(chromaticRows(span[0], span[1])));
   /** A placed roll's keys: the app's places, or the rows laid out as keys. */
@@ -165,7 +181,7 @@
   }
 </script>
 
-<div class="cell-ui-roll" class:falling>
+<div class="cell-ui-roll" class:falling bind:this={host}>
   {#if keys && !falling}<Keys keys={placed ? placedKeys : rows} direction="down" {sounding} shown={toRead} {onnote} {name} label="{label}: its keys" />{/if}
   <div
     class="roll"
