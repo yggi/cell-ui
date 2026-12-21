@@ -47,8 +47,8 @@ export interface ReadingKind {
   /** Binned (chroma, bars): may sit on a wrap with a step other than 1. */
   binned?: boolean;
   marks: Mark[];
-  /** Which source a reading takes. */
-  takes: 'tap' | 'take' | 'value' | 'events';
+  /** Which source a reading takes: `spectrum` and `spectra` take an app's own readings too (a supply, #55). */
+  takes: 'tap' | 'take' | 'value' | 'events' | 'supply';
 }
 
 /**
@@ -154,6 +154,16 @@ export const READINGS: Record<string, ReadingKind> = {
     ],
     marks: ['line', 'dots'],
     takes: 'tap',
+  },
+  /** A value over time an app has read (#55): a cell's value, a parameter's glide; `steps` draws it held between points. */
+  trace: {
+    shape: 'curve',
+    yields: [
+      { dim: 'time', unit: 's' },
+      { dim: 'level', unit: 'FS' },
+    ],
+    marks: ['line'],
+    takes: 'supply',
   },
   events: {
     shape: 'grid',

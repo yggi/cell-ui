@@ -99,3 +99,56 @@ export class LogAxis {
     return out;
   }
 }
+
+/**
+ * A spectrum an app has already read, in dB (yggi/cell-ui#55): its bins a constant width apart (`binHz`, as an
+ * analyser node's `getFloatFrequencyData` gives them), or its bands a constant ratio apart (`lowHz`, the first band's
+ * centre, and `perOctave`, as `logBands` gives them).
+ */
+export type DbSpectrum = { readonly db: ArrayLike<number>; readonly binHz: number } | { readonly db: ArrayLike<number>; readonly lowHz: number; readonly perOctave: number };
+
+/**
+ * An app's spectrum in dB laid on these bands, into `out`: from bins, the loudest bin a band covers, or between two
+ * bins where a band is narrower than one, as `logBandsInto`; from bands, read between the two bands either side of
+ * each centre, along the octaves. Below `floorDb`, or outside what the app read, is the floor.
+ */
+export function dbBandsInto(spectrum: DbSpectrum, centres: Float64Array, perOctave: number, out: Float64Array, floorDb = -90): Float64Array {
+  const { db } = spectrum;
+  const last = db.length - 1;
+  const at = (k: number) => {
+    const v = db[k]!;
+    return v > floorDb ? v : floorDb;
+  };
+  if (last < 0) return out.fill(floorDb);
+  if ('binHz' in spectrum) {
+    const { binHz } = spectrum;
+    const half = 2 ** (1 / (2 * perOctave));
+    for (let b = 0; b < centres.length; b++) {
+      const centre = centres[b]!;
+      const lowBin = Math.ceil(centre / half / binHz);
+      const highBin = Math.floor((centre * half) / binHz);
+      let v = floorDb;
+      if (lowBin > last) v = floorDb;
+      else if (highBin >= lowBin) for (let k = Math.max(0, lowBin); k <= Math.min(last, highBin); k++) v = Math.max(v, at(k));
+      else {
+        const x = Math.min(last, Math.max(0, centre / binHz));
+        const k = Math.min(Math.max(0, last - 1), Math.floor(x));
+        v = last === 0 ? at(0) : at(k) + (x - k) * (at(k + 1) - at(k));
+      }
+      out[b] = v;
+    }
+    return out;
+  }
+  const { lowHz, perOctave: theirs } = spectrum;
+  for (let b = 0; b < centres.length; b++) {
+    const x = theirs * Math.log2(centres[b]! / lowHz);
+    if (x < -0.5 || x > last + 0.5) {
+      out[b] = floorDb;
+      continue;
+    }
+    const c = Math.min(last, Math.max(0, x));
+    const k = Math.min(Math.max(0, last - 1), Math.floor(c));
+    out[b] = last === 0 ? at(0) : at(k) + (c - k) * (at(k + 1) - at(k));
+  }
+  return out;
+}

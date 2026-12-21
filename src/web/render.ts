@@ -3,7 +3,7 @@
 // beam (decision 003). Nothing is allocated a frame once the buffers have their sizes.
 
 import { fraction, place, project, unwrapped, valueAt, type Box, type Placed, type UnitContext } from '../dsp/axis';
-import { bandCentres, logBandsInto } from '../dsp/bands';
+import { bandCentres, dbBandsInto, logBandsInto } from '../dsp/bands';
 import { Spectra } from '../dsp/fft';
 import { Ballistics, amplitudeOf } from '../dsp/level';
 import { peakColumns, peakPyramid, type PeakPyramid } from '../dsp/peaks';
@@ -16,6 +16,7 @@ import { MEMORY_SIDE, Phosphor, phosphorTable } from '../dsp/phosphor';
 import { eachVisible, type NoteIndex } from '../dsp/notes';
 import { foldOctaves, type Spectrogram } from '../dsp/spectrogram';
 import { triggerAt } from '../dsp/trigger';
+import type { Supply, SpectrumSupply, TraceSupply } from './supply';
 import type { Tap } from './tap';
 import { lookOf, type Look, type Token } from './tokens';
 
@@ -38,7 +39,7 @@ export interface TakePeaks {
 }
 
 /** What `<Plot sources={…}>` maps a layer's `source` to. */
-export type Source = Tap | Take | Spectrogram | NoteIndex | number | (() => number) | undefined;
+export type Source = Tap | Take | Spectrogram | NoteIndex | Supply<unknown> | number | (() => number) | undefined;
 
 /** The part of a 2D context the renderer uses: a canvas's, an OffscreenCanvas's, or a test's recorder. */
 export type Ctx = Pick<
@@ -71,7 +72,7 @@ export type Ctx = Pick<
 };
 
 /** Which readings this renderer draws; the rest of decision 002's table lands with #8 and #9. */
-export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'cwt', 'xy', 'forks', 'events', 'cents'] as const;
+export const DRAWN = ['wave', 'peaks', 'playhead', 'level', 'threshold', 'spectrum', 'pitch', 'spectra', 'spectrogram', 'cwt', 'xy', 'forks', 'events', 'cents', 'trace'] as const;
 
 /** Where a level meter's bars turn hot, dBFS: 3 dB under full scale. */
 export const HOT_DB = -3;
@@ -176,6 +177,12 @@ interface LayerState {
   paint?: { key: string; style: unknown };
   tones?: { key: string; table: Uint8ClampedArray };
   image?: Img;
+  /** A supply's count and clears when last read (#55): nothing is read again while they stand. */
+  counted?: number;
+  cleared?: number;
+  /** The supply's count and reading the bands were last laid from. */
+  read?: number;
+  readOf?: unknown;
   /** ms owed to a scrolled image, or since the pitch was last estimated. */
   owed?: number;
   pitch?: { hz: number } | undefined;
@@ -213,6 +220,7 @@ const DWELL_BUCKETS = 8;
 const DWELL_LIGHT = 1500;
 
 const isTap = (s: Source): s is Tap => typeof s === 'object' && s !== null && 'read' in s;
+const isSupply = (s: Source): s is Supply<unknown> => typeof s === 'object' && s !== null && 'latest' in s && 'count' in s;
 const isTake = (s: Source): s is Take => typeof s === 'object' && s !== null && 'channels' in s && Array.isArray((s as Take).channels);
 const isGrid = (s: Source): s is Spectrogram => typeof s === 'object' && s !== null && 'levels' in s;
 const isNotes = (s: Source): s is NoteIndex => typeof s === 'object' && s !== null && 'order' in s && 'starts' in s;
@@ -442,7 +450,7 @@ export class Renderer {
         return;
       }
       case 'spectrum': {
-        if (!isTap(source)) return;
+        if (!isTap(source) && !isSupply(source)) return;
         const fold = layer.options?.fold12 === true;
         const floor = Math.min(g.y.lo, g.y.hi);
         const ys = this.bands(s, source, layer, fold ? 24 : 48, floor);
@@ -606,16 +614,56 @@ export class Renderer {
         this.figure(ctx, g, f, layer.reading === 'forks' ? s.out! : f.xy, count, layer, a, quiet);
         return;
       }
+      case 'trace': {
+        if (!isSupply(source)) return;
+        const r = (source as TraceSupply).latest;
+        if (!r) return;
+        const n = Math.min(r.t.length, r.v.length);
+        const steps = layer.options?.steps === true;
+        const path = () => {
+          ctx.beginPath();
+          let open = false;
+          let last = 0;
+          for (let i = 0; i < n; i++) {
+            const v = r.v[i]!;
+            if (Number.isNaN(v)) {
+              open = false;
+              continue;
+            }
+            const [x, y] = this.pt(g, r.t[i]!, v);
+            if (!open) ctx.moveTo(x, y);
+            else if (steps) (ctx.lineTo(x, last), ctx.lineTo(x, y));
+            else ctx.lineTo(x, y);
+            open = true;
+            last = y;
+          }
+        };
+        this.beam(ctx, path, t['--cell-ui-beam'], t['--cell-ui-beam-core'], w, a.rung);
+        return;
+      }
       case 'spectra': {
-        if (!isTap(source)) return;
+        if (!isTap(source) && !isSupply(source)) return;
         const rowMs = Number(layer.options?.rowMs ?? 40);
         const rows = Math.max(2, Math.round((layer.memory?.kind === 'scroll' ? layer.memory.ms : 8000) / rowMs));
         const floor = Array.isArray(layer.z?.range) ? layer.z.range[0] : -90;
         const per = 24;
-        // The bands are read only when a row is due; their centres are needed for where the image lies.
-        const owed = (s.owed ?? 0) + a.dt;
-        const due = Math.floor(owed / rowMs);
-        s.owed = owed - due * rowMs;
+        // A tap's bands are read only when a row is due; a supply's row is each reading it brings (#55), and a supply
+        // cleared clears the image. Their centres are needed for where the image lies.
+        let due: number;
+        if (isSupply(source)) {
+          const cleared = source.cleared ?? 0;
+          if (s.cleared !== cleared) {
+            s.cleared = cleared;
+            delete s.image;
+          }
+          due = s.counted === undefined ? (source.latest ? 1 : 0) : Math.max(0, source.count - s.counted);
+          if (!source.latest) due = 0;
+          s.counted = source.count;
+        } else {
+          const owed = (s.owed ?? 0) + a.dt;
+          due = Math.floor(owed / rowMs);
+          s.owed = owed - due * rowMs;
+        }
         const ys = due > 0 || !s.centres ? this.bands(s, source, layer, per, floor) : s.db!;
         const bands = ys.length;
         const tones = this.tones(s, bands, s.centres![0]!, per, layer.colour === 'ramp' ? 'ramp' : 'pitch', t);
@@ -627,7 +675,7 @@ export class Renderer {
         }
         if (due > 0) {
           // A gap the image can't catch up on (a hidden tab, a stall) is marked by a row of ink, not stretched.
-          const gap = due * rowMs > CATCH_UP + rowMs;
+          const gap = isTap(source) && due * rowMs > CATCH_UP + rowMs;
           const fresh = Math.min(rows, gap ? 2 : due);
           const stride = bands * 4;
           img.data.copyWithin(fresh * stride, 0, (rows - fresh) * stride);
@@ -768,7 +816,9 @@ export class Renderer {
   }
 
   /** A tap's newest frame as bands of `perOctave`, in dB, into the layer's buffers (made again only when what they are for changes). */
-  private bands(s: LayerState, tap: Tap, layer: Layer, perOctave: number, floor: number): Float64Array {
+  private bands(s: LayerState, source: Tap | Supply<unknown>, layer: Layer, perOctave: number, floor: number): Float64Array {
+    if (isSupply(source)) return this.suppliedBands(s, source as SpectrumSupply, layer, perOctave, floor);
+    const tap = source;
     const size = Number(layer.options?.size ?? 4096);
     const lowHz = Number(layer.options?.lowHz ?? 27.5);
     const highHz = Math.min(Number(layer.options?.highHz ?? 16000), tap.sampleRate / 2);
@@ -782,6 +832,24 @@ export class Renderer {
     }
     tap.read(s.buf!, Number(layer.options?.channel ?? 0));
     return logBandsInto(s.spectra!.read(s.buf!, tap.sampleRate), s.centres!, perOctave, s.db!, floor);
+  }
+
+  /** A supply's spectrum on the layer's bands (#55): laid on them again only when the supply has moved; at the floor while it holds none. */
+  private suppliedBands(s: LayerState, supply: SpectrumSupply, layer: Layer, perOctave: number, floor: number): Float64Array {
+    const lowHz = Number(layer.options?.lowHz ?? 27.5);
+    const highHz = Number(layer.options?.highHz ?? 16000);
+    const key = `supply ${lowHz} ${highHz} ${perOctave} ${floor}`;
+    let moved = s.bandsKey !== key;
+    if (moved) {
+      s.bandsKey = key;
+      s.centres = bandCentres({ lowHz, highHz, perOctave });
+      s.db = new Float64Array(s.centres.length);
+    }
+    if (s.read !== supply.count || s.readOf !== supply.latest) moved = true;
+    if (!moved) return s.db!;
+    s.read = supply.count;
+    s.readOf = supply.latest;
+    return supply.latest ? dbBandsInto(supply.latest, s.centres!, perOctave, s.db!, floor) : s.db!.fill(floor);
   }
 
   /** A paint that colours along the x axis by pitch: a gradient across a cartesian frame, round a polar one. */
