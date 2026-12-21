@@ -18,4 +18,4 @@ A tap on either would analyse the same sound a second time, on other bands.
 ## Consequences
 
 On the demo (headless Chromium, the machine the other bounds are named on), a tuner's bands draw as a spectrum in about 0.5 ms a frame and as a waterfall's rows in about 0.1 ms, a player's 8192 bins in about 0.3 ms and a trace in about 0.25 ms, against 2.2 ms and 1.1 ms for the same views on a tap: the analysis is the app's, and nothing is read twice.
-A supplied spectrum has no pitch needle (the `pitch` reading takes a tap); an app that knows its pitch draws its own needle, as the tuner's `cents` already is a value.
+A supplied spectrum has no pitch needle (the `pitch` reading takes a tap); an app that knows its pitch draws its own needle in `Spectrum`'s or `Waterfall`'s `overlay`, placed by the view's geometry (`fraction` of its x axis), as the tuner's `cents` already is a value.

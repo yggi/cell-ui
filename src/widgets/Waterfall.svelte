@@ -4,6 +4,8 @@
   it cannot catch up on is marked.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { Geometry } from '../web/render';
   import { waterfallSpec } from '../dsp/plot';
   import type { SpectrumSupply } from '../web/supply';
   import type { Tap } from '../web/tap';
@@ -26,10 +28,12 @@
     look?: string | undefined;
     label?: string | undefined;
     onframe?: ((ms: number) => void) | undefined;
+    /** The app's own marks over the view, placed by its geometry (a pitch needle the app found itself, decision 005). */
+    overlay?: Snippet<[Geometry]> | undefined;
   }
 
-  let { tap, supply, lowHz = 27.5, highHz = 16000, seconds = 8, rowMs = 40, colour = 'pitch', floor = -90, look = 'flat', label = 'Waterfall', onframe }: Props = $props();
+  let { tap, supply, lowHz = 27.5, highHz = 16000, seconds = 8, rowMs = 40, colour = 'pitch', floor = -90, look = 'flat', label = 'Waterfall', onframe, overlay }: Props = $props();
   const spec = $derived(waterfallSpec({ seconds, rowMs, lowHz, highHz, colour, floor, look }));
 </script>
 
-<Plot {spec} sources={{ tap: supply ?? tap }} every={rowMs} {label} {onframe} />
+<Plot {spec} sources={{ tap: supply ?? tap }} every={rowMs} {label} {onframe} {overlay} />
