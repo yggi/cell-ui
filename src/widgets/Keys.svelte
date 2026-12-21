@@ -192,6 +192,9 @@
     --white: var(--cell-ui-key-white, var(--cell-ui-default-key-white));
     --black: var(--cell-ui-key-black, var(--cell-ui-default-key-black));
     --ink: var(--cell-ui-key-ink, var(--cell-ui-default-key-ink));
+    /* a name's ink on a key not lit: an app's, else the other key's colour, so a roll's keys can sit on dark surfaces */
+    --name: var(--cell-ui-key-name, var(--black));
+    --name-black: var(--cell-ui-key-name-black, var(--white));
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -272,20 +275,20 @@
     padding: 0 4px 0 5px;
     background: var(--white);
     border-bottom: 1px solid color-mix(in oklab, var(--black) 25%, transparent);
-    color: color-mix(in oklab, var(--black) 60%, transparent);
+    color: color-mix(in oklab, var(--name) 60%, transparent);
     font:
       500 9.5px/1 ui-monospace,
       monospace;
   }
   .down .black {
     background: color-mix(in oklab, var(--black) 85%, var(--white));
-    color: color-mix(in oklab, var(--white) 60%, transparent);
+    color: color-mix(in oklab, var(--name-black) 60%, transparent);
   }
   .down .first {
-    color: var(--black);
+    color: var(--name);
   }
   .down .black.first {
-    color: var(--white);
+    color: var(--name-black);
   }
   /* a note to read: its colour, faint */
   .shown {
@@ -343,7 +346,7 @@
     font:
       600 10px/1 system-ui,
       sans-serif;
-    color: var(--black);
+    color: var(--name);
     opacity: 0.7;
   }
   .on .name {
