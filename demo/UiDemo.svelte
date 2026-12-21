@@ -4,7 +4,7 @@
   // several at once under several fingers.
   import '../src/ui/controls.css';
   import '../src/ui/layout.css';
-  import { Bar, Fader, GLYPHS, Glyph, Grid, Knob, Pane, Row, Split, Stack, Toggle, XYPad, type GlyphName } from '../src/ui';
+  import { Bar, Fader, FrontPanel, GLYPHS, Glyph, Grid, Knob, Pane, PanelModule, Row, Split, Stack, Toggle, XYPad, type GlyphName } from '../src/ui';
 
   let light = $state(false);
   let pick = $state('list');
@@ -17,6 +17,12 @@
   let flipped = $state(true);
   let hands = $state(0);
   const hand = { onpress: () => hands++, onlift: () => hands-- };
+  // a front panel (decision 021): two modules, their controls slots 1 … 4, turned here as a controller learned to them would
+  let synth = $state([0.4, 0.3]);
+  let echo = $state(0.5);
+  let panelLevel = $state(0.8);
+  let panel = $state<ReturnType<typeof FrontPanel>>();
+  let turnedLast = $state('');
 </script>
 
 <section class="cell-ui sheet" class:cell-ui-light={light}>
@@ -74,6 +80,21 @@
       <Toggle kind="button" on={held} label="Held" onmove={(x) => (held = x > 0)} />
       <Toggle kind="switch" on={flipped} label="Flipped" tint="#3ddc84" onmove={(x) => (flipped = x > 0)} />
       <span class="num">{knobs.map((k) => Math.round(k * 127)).join(' ')} · {faders.map((f) => f.toFixed(2)).join(' ')} · {xy.x.toFixed(2)}, {xy.y.toFixed(2)} · held {hands}</span>
+    </Row>
+
+    <FrontPanel bind:this={panel}>
+      <PanelModule name="Saw bass" kind="instrument" tint="#4c9aff" pinned>
+        <Knob value={synth[0]!} label="cutoff" onmove={(x) => (synth[0] = clamp01(x))} />
+        <Knob value={synth[1]!} label="res" onmove={(x) => (synth[1] = clamp01(x))} />
+        <Fader value={panelLevel} label="level" onmove={(x) => (panelLevel = clamp01(x))} />
+      </PanelModule>
+      <PanelModule name="Tape echo" kind="processor" tint="#ffb224" onclose={() => {}}>
+        <Knob value={echo} label="mix" onmove={(x) => (echo = clamp01(x))} />
+      </PanelModule>
+    </FrontPanel>
+    <Row gap={2}>
+      {#each [1, 2, 3, 4] as n (n)}<button type="button" onclick={() => (turnedLast = panel?.turn(n, { by: 0.1 })?.label ?? 'none')}>Slot {n} +0.1</button>{/each}
+      <span class="num">turned: {turnedLast}</span>
     </Row>
 
     <Split shares={[1, 2]} gap={3}>
