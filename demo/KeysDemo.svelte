@@ -77,8 +77,14 @@
     { row: 1004, step: 12, group: 0 },
     { row: 1005, step: 14, group: 0 },
   ]);
-  const kitCells = $derived([...bandHits, ...kitOwn]);
-  const kitMarks: RollMarks = { shapes: ['square', 'dot'], order: [0, 1] };
+  // one's own teal squares, ringed amber where the band hits too; the band's amber dots over them (colours as CSS names them)
+  const kitCells = $derived([...bandHits, ...kitOwn.map((c) => (bandHits.some((b) => b.row === c.row && b.step === c.step) ? { ...c, outline: 0 } : c))]);
+  const kitMarks: RollMarks = {
+    shapes: ['square', 'dot'],
+    order: [0, 1],
+    colours: ['var(--demo-teal, #2bb5a8)', 'var(--demo-amber, #e8a23a)'],
+    outlines: ['var(--demo-amber, #e8a23a)'],
+  };
   let leadCells = $state<StepCell[]>([
     { row: 72, step: 0, length: 2 },
     { row: 74, step: 2, length: 2 },
@@ -389,6 +395,13 @@
       rows={leadRows}
       steps={32}
       groups={[4]}
+      bar={16}
+      rowLines={[72, 60]}
+      end={28}
+      share={0.6}
+      commit="release"
+      minStep={28}
+      touch="pan-y"
       cells={leadCells}
       ghosts={leadGhosts}
       heard={heardStep}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, dragStep, pressStep, releaseStep, slideStep, stepKey, toggleStep, type StepCell, type StepDrag, type StepEdit } from './steps';
+import { applyStep, cellAt, dragStep, pressStep, releaseStep, slideStep, stepKey, toggleStep, type StepCell, type StepDrag, type StepEdit } from './steps';
 
 /** The app's side: applying an intent to its cells, as an app would. */
 function apply(cells: readonly StepCell[], e: StepEdit): StepCell[] {
@@ -60,6 +60,14 @@ describe('a step grid’s edits (#57)', () => {
     const d = dragStep(slideStep(pressStep(cells, 60, 5)), 5, 16);
     expect(d.edit).toBeUndefined();
     expect(releaseStep(cells, d.drag)).toBeUndefined();
+  });
+
+  it('applies an intent as an app would: a set replaces the cell there keeping its group, a clear takes it out', () => {
+    const own = [{ row: 60, step: 4, length: 3, group: 2 }];
+    expect(applyStep(own, { kind: 'set', row: 60, step: 4, length: 5 })).toEqual([{ row: 60, step: 4, length: 5, group: 2 }]);
+    expect(applyStep(own, { kind: 'set', row: 62, step: 0, length: 1 }, 0)).toEqual([...own, { row: 62, step: 0, length: 1, group: 0 }]);
+    expect(applyStep(own, { kind: 'clear', row: 60, step: 4 })).toEqual([]);
+    expect(applyStep(own, { kind: 'clear', row: 60, step: 5 })).toEqual(own);
   });
 
   it('applies: a tap then a drag leaves the cell the app keeps', () => {

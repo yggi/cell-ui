@@ -11,11 +11,26 @@ export interface StepCell {
   readonly step: number;
   readonly length?: number;
   readonly group?: number;
+  /** Who else plays it, by number: ringed in that colour of the grid's `marks.outlines` (the band hitting it too). */
+  readonly outline?: number;
 }
 
 /** An intent: a cell set on from `step` for `length` steps (made or lengthened), or the cell starting there cleared. */
 export type StepEdit =
   { readonly kind: 'set'; readonly row: number; readonly step: number; readonly length: number } | { readonly kind: 'clear'; readonly row: number; readonly step: number };
+
+/**
+ * An intent applied to cells, as an app may apply it to its own: `set` replaces the cell starting there (or adds one,
+ * in `group`), `clear` takes it out. A chord's columns, an undo, a source rewritten are the app's own; this is the plain case.
+ */
+export function applyStep(cells: readonly StepCell[], e: StepEdit, group?: number): StepCell[] {
+  const at = cells.findIndex((c) => c.row === e.row && c.step === e.step);
+  const rest = at < 0 ? [...cells] : cells.filter((_, i) => i !== at);
+  if (e.kind === 'clear') return rest;
+  const was = at < 0 ? undefined : cells[at];
+  const g = was?.group ?? group;
+  return [...rest, { ...was, row: e.row, step: e.step, length: e.length, ...(g !== undefined ? { group: g } : {}) }];
+}
 
 /** The cell holding a step of a row, if any: the latest starting at or before it whose length reaches it. */
 export function cellAt(cells: readonly StepCell[], row: number, step: number): StepCell | undefined {

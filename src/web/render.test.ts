@@ -614,6 +614,27 @@ describe('a roll on placed rows (#56)', () => {
     expect(fills[1]!.args[0]).toBeCloseTo(0.5, 9);
   });
 
+  it('fills a note in its row’s colour over its group’s, and its group’s over the layer’s', () => {
+    const r = new Renderer(rollSpec({ view: [0, 4], colour: 'pitch', placed: { direction: 'across', marks: { colours: ['#00aa00'], rowColours: new Map([[62, '#0000ff']]) } } }));
+    const { ctx, calls } = recorder();
+    r.draw(
+      ctx,
+      args({
+        width: 400,
+        height: 100,
+        sources: {
+          notes: indexNotes([
+            { start: 0, end: 1, pitch: 60, group: 0 },
+            { start: 1, end: 2, pitch: 62, group: 0 },
+            { start: 2, end: 3, pitch: 61 },
+          ]),
+          rows,
+        },
+      }),
+    );
+    expect(noteFills(calls).map((c) => c.style)).toEqual(['#00aa00', '#0000ff', pitchHex(61)]);
+  });
+
   it('draws a dot in the square at a hit’s start, and a ghost note faint', () => {
     const r = new Renderer(rollSpec({ view: [0, 4], placed: { direction: 'across', ticks: 'none', marks: { shapes: ['dot'], ghosts: 0.25 } } }));
     const { ctx, calls } = recorder();

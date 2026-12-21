@@ -1,5 +1,6 @@
 // Decision 003's tokens, named once: the canvas bridge, the docs' table and the demo read this list. A look is a
 // set of default values for them; an app overrides any by CSS, like any custom property.
+import type { RollMarks } from '../dsp/plot';
 
 export const TOKENS = [
   '--cell-ui-face',
@@ -109,3 +110,26 @@ export const KEY_TOKENS = {
   '--cell-ui-key-held': '#2bb3a3',
   '--cell-ui-focus': '#4c8dff',
 } as const;
+
+/**
+ * A colour an app names as CSS takes it, resolved on an element where it is a custom property (`var(--source-1)`, a
+ * fallback after the comma), so a canvas, which reads no CSS, draws the app's own colour; any other colour as it is.
+ */
+export function resolveColour(el: Element, colour: string): string {
+  const m = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(colour.trim());
+  if (!m) return colour;
+  const value = getComputedStyle(el).getPropertyValue(m[1]!).trim();
+  return value || (m[2] ? resolveColour(el, m[2]) : colour);
+}
+
+/** A roll's marks with every colour in them resolved on an element (`resolveColour`): its groups', rows', outlines' and spans'. */
+export function resolveMarks(el: Element, m: RollMarks): RollMarks {
+  const r = (c: string) => resolveColour(el, c);
+  return {
+    ...m,
+    ...(m.colours ? { colours: m.colours.map(r) } : {}),
+    ...(m.outlines ? { outlines: m.outlines.map(r) } : {}),
+    ...(m.rowColours ? { rowColours: new Map([...m.rowColours].map(([row, c]) => [row, r(c)])) } : {}),
+    ...(m.spans ? { spans: m.spans.map((sp) => ({ ...sp, colour: r(sp.colour) })) } : {}),
+  };
+}

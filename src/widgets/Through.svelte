@@ -52,6 +52,8 @@
     colour?: 'pitch' | 'beam' | 'group' | undefined;
     look?: string | undefined;
     label?: string | undefined;
+    /** The time sides' labels: `none` for sides counted in steps, or whose time the app shows itself. */
+    ticks?: 'none' | undefined;
   }
 
   let {
@@ -74,6 +76,7 @@
     colour = 'pitch',
     look = 'flat',
     label = 'Notes through',
+    ticks,
   }: Props = $props();
 
   const shownSides = $derived(sidesOf(incoming, outgoing, carry, sides));
@@ -95,7 +98,18 @@
 <div class="cell-ui-through" class:across={!falling} style:--surface={surfaceSize}>
   {#if showIn}
     <div class="side in">
-      <Roll notes={incoming} direction={falling ? 'down' : 'across'} {places} view={[now, now + ahead]} marks={marksIn} keys={false} {colour} {look} label="{label}: coming in" />
+      <Roll
+        notes={incoming}
+        direction={falling ? 'down' : 'across'}
+        {places}
+        view={[now, now + ahead]}
+        marks={marksIn}
+        keys={false}
+        {colour}
+        {look}
+        {ticks}
+        label="{label}: coming in"
+      />
     </div>
   {/if}
   <div class="surface">
@@ -119,6 +133,7 @@
         keys={false}
         {colour}
         {look}
+        {ticks}
         label="{label}: gone out"
       />
     </div>

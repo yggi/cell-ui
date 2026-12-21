@@ -3,6 +3,8 @@
   by pitch (decision 003), its peaks held and falling, folded onto one octave on request, or drawn as a wheel.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+  import type { Geometry } from '../web/render';
   import { spectrumSpec } from '../dsp/plot';
   import type { SpectrumSupply } from '../web/supply';
   import type { Tap } from '../web/tap';
@@ -32,6 +34,8 @@
     fps?: number | undefined;
     label?: string | undefined;
     onframe?: ((ms: number) => void) | undefined;
+    /** The app's own marks over the view, placed by its geometry (a pitch needle the app found itself, decision 005). */
+    overlay?: Snippet<[Geometry]> | undefined;
   }
 
   let {
@@ -50,8 +54,9 @@
     fps = 20,
     label = 'Spectrum',
     onframe,
+    overlay,
   }: Props = $props();
   const spec = $derived(spectrumSpec({ coords, mark, fold12, hold, pitch, size, lowHz, highHz, floor, look }));
 </script>
 
-<Plot {spec} sources={{ tap: supply ?? tap }} every={1000 / fps} {label} {onframe} />
+<Plot {spec} sources={{ tap: supply ?? tap }} every={1000 / fps} {label} {onframe} {overlay} />
