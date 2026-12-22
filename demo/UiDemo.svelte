@@ -4,7 +4,9 @@
   // several at once under several fingers.
   import '../src/ui/controls.css';
   import '../src/ui/layout.css';
-  import { Bar, Fader, FrontPanel, GLYPHS, Glyph, Grid, Knob, Pane, PanelModule, Row, Split, Stack, Toggle, XYPad, type GlyphName } from '../src/ui';
+  import { Bar, Fader, FrontPanel, GLYPHS, Glyph, Grid, Knob, Pane, PanelModule, Row, Split, Stack, Toggle, XYPad, Zones, type GlyphName } from '../src/ui';
+
+  import { Keys, keyStops, noteName } from '../src/widgets';
 
   let light = $state(false);
   let pick = $state('list');
@@ -23,6 +25,16 @@
   let panelLevel = $state(0.8);
   let panel = $state<ReturnType<typeof FrontPanel>>();
   let turnedLast = $state('');
+  // zones (decision 022): a keyboard split over two instruments, on its keys; a spectrum in three bands, 20 Hz to 20 kHz
+  const stops = keyStops(36, 84);
+  let split = $state([stops.find((s) => s.note === 60)!.at]);
+  const splitName = (x: number) => noteName(stops.reduce((a, s) => (Math.abs(s.at - x) < Math.abs(a.at - x) ? s : a)).note);
+  const hz = (x: number) => 20 * 1000 ** x;
+  const shareOf = (f: number) => Math.log(f / 20) / Math.log(1000);
+  const crossed = [shareOf(200), shareOf(2500)];
+  let bands = $state([...crossed]);
+  const hzWords = (x: number) => (hz(x) < 1000 ? `${Math.round(hz(x))} Hz` : `${(hz(x) / 1000).toFixed(1)} kHz`);
+  const hump = Array.from({ length: 101 }, (_, i) => `${i},${100 - 45 * Math.exp(-(((i - 30) / 18) ** 2)) - 30 * Math.exp(-(((i - 62) / 14) ** 2)) - 8}`).join(' ');
 </script>
 
 <section class="cell-ui sheet" class:cell-ui-light={light}>
@@ -97,6 +109,35 @@
       <span class="num">turned: {turnedLast}</span>
     </Row>
 
+    <Zones
+      label="Split"
+      zones={[
+        { name: 'left hand', tint: '#4c9aff' },
+        { name: 'right hand', tint: '#3ddc84' },
+      ]}
+      edges={split}
+      stops={stops.map((s) => s.at)}
+      read={splitName}
+      onmove={(i, x) => (split[i] = x)}
+    >
+      <Keys low={36} high={84} fit={false} height="96px" label="Split keys" onnote={() => {}} />
+    </Zones>
+    <Zones
+      label="Crossover"
+      zones={[
+        { name: 'low', tint: '#4c9aff' },
+        { name: 'mid', tint: '#3ddc84' },
+        { name: 'high', tint: '#ffb224' },
+      ]}
+      edges={bands}
+      rest={crossed}
+      read={hzWords}
+      onmove={(i, x) => (bands[i] = x)}
+    >
+      <svg class="spectrum" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,100 {hump} 100,100" /></svg>
+    </Zones>
+    <Zones label="A readout" zones={[{ name: 'soft' }, { name: 'loud', tint: '#ffb224' }]} edges={[0.7]} read={(x) => String(Math.round(x * 127))} />
+
     <Split shares={[1, 2]} gap={3}>
       {#snippet start()}<div class="box">A split's part</div>{/snippet}
       {#snippet end()}<div class="box">Twice the share, a column once either is under 16rem</div>{/snippet}
@@ -113,6 +154,13 @@
 </section>
 
 <style>
+  .spectrum {
+    display: block;
+    width: 100%;
+    height: 96px;
+    fill: var(--cell-ui-soft);
+    opacity: 0.5;
+  }
   .sheet {
     margin-top: 24px;
     padding: var(--cell-ui-space-5);

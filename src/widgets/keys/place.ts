@@ -87,6 +87,9 @@ export function keyboardLayout(low: number, high: number): AcrossLayout[] {
   return layout;
 }
 
+/** Where each key `low` to `high` starts, a share of the keyboard's width: the places a split may stand under `Zones` (decision 022), the note the first of the zone over it. */
+export const keyStops = (low: number, high: number): { readonly note: number; readonly at: number }[] => keyboardLayout(low, high).map((k) => ({ note: k.note, at: k.left / 100 }));
+
 /** The fewest and most octaves a span of keys shows. */
 export const OCTAVES_MIN = 1;
 export const OCTAVES_MAX = 8;

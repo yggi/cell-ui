@@ -63,6 +63,7 @@ export { default as TreeEntry } from './TreeEntry.svelte';
 export { default as TreeView } from './TreeView.svelte';
 export { default as Waveicon } from './Waveicon.svelte';
 export { default as XYPad } from './XYPad.svelte';
+export { default as Zones } from './Zones.svelte';
 export { clamp, signed } from './num';
 export { COARSE, nudgeOf, STEP, stepIndex, stepValue } from './keys';
 export { commandOfKey, keysOf, listen, type Command, type Reach } from './commands';
@@ -97,6 +98,7 @@ export { inView } from './inView';
 export { Notices, type Notice, type NoticesOptions, type NoticeTone } from './notices';
 export { space, type Space } from './space';
 export { typing } from './typing';
+export { edgeAt, edgeKey, type EdgeRoom, type Zone } from './zones';
 export { UI_TOKENS, type UiToken } from './tokens';
 export type { Tone } from './tone';
 export type {
