@@ -92,7 +92,7 @@
     width: var(--cell-ui-unit);
     aspect-ratio: 1;
     border-radius: 50%;
-    cursor: grab;
+    cursor: ns-resize;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;

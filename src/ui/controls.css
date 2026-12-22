@@ -119,7 +119,11 @@
 }
 :where(.cell-ui) button:disabled {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
+}
+/* a control that can't be used says so under the pointer, as a turned one says how it turns (decision 023) */
+:where(.cell-ui) input:disabled {
+  cursor: not-allowed;
 }
 :where(.cell-ui) input,
 :where(.cell-ui) select,
@@ -156,7 +160,7 @@
 }
 :where(.cell-ui) select:disabled {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
 }
 /* a number is figures, right-aligned, its spinners NumberField's (NumberField.svelte), not the platform's */
 :where(.cell-ui) input[type='number'] {
@@ -252,7 +256,7 @@
   border: 0;
   height: 1.25rem;
   background: transparent;
-  cursor: pointer;
+  cursor: ew-resize;
   --fill: 0%;
 }
 :where(.cell-ui) input[type='range']::-webkit-slider-runnable-track {
@@ -324,7 +328,7 @@
 }
 :where(.cell-ui) input[type='file']:disabled::file-selector-button {
   opacity: 0.45;
-  cursor: default;
+  cursor: not-allowed;
 }
 :where(.cell-ui) input:not([type='checkbox'], [type='radio'], [type='range']):focus,
 :where(.cell-ui) select:focus {
