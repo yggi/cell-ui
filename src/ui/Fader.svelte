@@ -71,7 +71,7 @@
     width: 44px;
     min-height: var(--cell-ui-fader);
     border-radius: calc(var(--cell-ui-radius) * 2);
-    cursor: grab;
+    cursor: ns-resize;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;

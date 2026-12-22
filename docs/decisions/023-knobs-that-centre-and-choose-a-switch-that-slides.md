@@ -15,6 +15,7 @@ A flag (an arpeggiator's latch) is a word on a button.
 3. **`ChoiceKnob`** is a choice turned: `options`, `value`, `onchange`, as `Choice` takes them, drawn as a knob with a stop an option and the chosen one's word its reading. It is a slot (decision 021), so a front panel numbers it.
 4. **`Toggle`'s switch takes `look: 'slide'`**: a track whose thumb slides to the right for on, lit in its tint; `'key'`, a key with a light, stays the default.
 5. The pure parts are in `ui/knob.ts` (`knobAt`, `knobKey`, `knobArc`, `KnobShape`).
+6. **The pointer says how a control moves** (amended 2026-12-22, cell-universe's plan of the same day): a knob and a fader `ns-resize`, `grabbing` while held; a slider `ew-resize`; a button, a switch, a segment and a list `pointer`; a control disabled `not-allowed`.
 
 ## Why
 
