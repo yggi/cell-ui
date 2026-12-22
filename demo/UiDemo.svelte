@@ -4,7 +4,7 @@
   // several at once under several fingers.
   import '../src/ui/controls.css';
   import '../src/ui/layout.css';
-  import { Bar, Fader, FrontPanel, GLYPHS, Glyph, Grid, Knob, Pane, PanelModule, Row, Split, Stack, Toggle, XYPad, Zones, type GlyphName } from '../src/ui';
+  import { Bar, ChoiceKnob, Fader, FrontPanel, GLYPHS, Glyph, Grid, Knob, Pane, PanelModule, Row, Split, Stack, Toggle, XYPad, Zones, type GlyphName } from '../src/ui';
 
   import { Keys, keyStops, noteName } from '../src/widgets';
 
@@ -17,6 +17,16 @@
   let xy = $state({ x: 0.4, y: 0.6 });
   let held = $state(false);
   let flipped = $state(true);
+  // decision 023: a pan centred and notched, a choice turned, a latch slid
+  let pan = $state(0.5);
+  let order = $state<'up' | 'down' | 'up-down' | 'random'>('up');
+  let latch = $state(false);
+  const ORDERS = [
+    { value: 'up' as const, label: 'up' },
+    { value: 'down' as const, label: 'down' },
+    { value: 'up-down' as const, label: 'up-down' },
+    { value: 'random' as const, label: 'random' },
+  ];
   let hands = $state(0);
   const hand = { onpress: () => hands++, onlift: () => hands-- };
   // a front panel (decision 021): two modules, their controls slots 1 … 4, turned here as a controller learned to them would
@@ -91,7 +101,20 @@
       <XYPad x={xy.x} y={xy.y} label="XY" onmove={(to) => (xy = { x: clamp01(to.x ?? xy.x), y: clamp01(to.y ?? xy.y) })} {...hand} />
       <Toggle kind="button" on={held} label="Held" onmove={(x) => (held = x > 0)} />
       <Toggle kind="switch" on={flipped} label="Flipped" tint="#3ddc84" onmove={(x) => (flipped = x > 0)} />
-      <span class="num">{knobs.map((k) => Math.round(k * 127)).join(' ')} · {faders.map((f) => f.toFixed(2)).join(' ')} · {xy.x.toFixed(2)}, {xy.y.toFixed(2)} · held {hands}</span>
+      <Knob
+        value={pan}
+        label="Pan"
+        centre={0.5}
+        rest={0.5}
+        readout={pan === 0.5 ? 'C' : pan < 0.5 ? `L${Math.round((0.5 - pan) * 200)}` : `R${Math.round((pan - 0.5) * 200)}`}
+        onmove={(x) => (pan = x)}
+      />
+      <ChoiceKnob label="Order" options={ORDERS} value={order} onchange={(v) => (order = v)} />
+      <Toggle kind="switch" look="slide" on={latch} label="Latch" onmove={(x) => (latch = x > 0)} />
+      <span class="num">
+        {knobs.map((k) => Math.round(k * 127)).join(' ')} · {faders.map((f) => f.toFixed(2)).join(' ')} · {xy.x.toFixed(2)}, {xy.y.toFixed(2)} · pan {pan.toFixed(2)} · {order} · latch
+        {latch ? 'on' : 'off'} · held {hands}
+      </span>
     </Row>
 
     <FrontPanel bind:this={panel}>
