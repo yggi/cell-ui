@@ -6,6 +6,7 @@ export { default as Bar } from './Bar.svelte';
 export { default as Card } from './Card.svelte';
 export { default as Chip } from './Chip.svelte';
 export { default as Choice } from './Choice.svelte';
+export { default as ChoiceKnob } from './ChoiceKnob.svelte';
 export { default as Chooser } from './Chooser.svelte';
 export { default as Count } from './Count.svelte';
 export { default as Delta } from './Delta.svelte';
@@ -99,6 +100,7 @@ export { Notices, type Notice, type NoticesOptions, type NoticeTone } from './no
 export { space, type Space } from './space';
 export { typing } from './typing';
 export { edgeAt, edgeKey, type EdgeRoom, type Zone } from './zones';
+export { DETENT, knobArc, knobAt, knobKey, type KnobShape } from './knob';
 export { UI_TOKENS, type UiToken } from './tokens';
 export type { Tone } from './tone';
 export type {
