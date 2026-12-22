@@ -33,6 +33,7 @@ export {
   isBlack,
   KEY_MIN,
   keyboardLayout,
+  keyStops,
   keysAcross,
   keysDown,
   noteName,
