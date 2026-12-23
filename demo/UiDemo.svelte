@@ -118,7 +118,7 @@
     </Row>
 
     <FrontPanel bind:this={panel}>
-      <PanelModule name="Saw bass" kind="instrument" tint="#4c9aff" pinned>
+      <PanelModule name="Saw bass" kind="instrument" tint="#4c9aff" pinned lit>
         <Knob value={synth[0]!} label="cutoff" onmove={(x) => (synth[0] = clamp01(x))} />
         <Knob value={synth[1]!} label="res" onmove={(x) => (synth[1] = clamp01(x))} />
         <Fader value={panelLevel} label="level" onmove={(x) => (panelLevel = clamp01(x))} />
